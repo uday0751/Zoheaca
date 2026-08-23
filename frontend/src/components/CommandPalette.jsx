@@ -57,7 +57,7 @@ export default function CommandPalette({ isOpen, onClose }) {
             {/* Search Input */}
             <div className="flex items-center gap-3 border-b border-border px-4 py-4">
               <Search className="size-5 text-muted-foreground" />
-              <input
+              <motion.input
                 autoFocus
                 type="text"
                 placeholder="Search doctors, hospitals, labs, or tests..."
@@ -79,12 +79,14 @@ export default function CommandPalette({ isOpen, onClose }) {
               ) : results.length > 0 ? (
                 <div className="flex flex-col gap-1">
                   {results.map((item, idx) => (
-                    <button
+                    <motion.button
                       key={idx}
+                      whileHover={{ scale: 1.01, backgroundColor: "var(--color-muted)" }}
+                      whileTap={{ scale: 0.98 }}
                       onClick={() => handleSelect(item)}
-                      className="flex w-full items-center gap-4 rounded-xl px-4 py-3 text-left transition-colors hover:bg-muted focus:bg-muted focus:outline-none"
+                      className="flex w-full items-center gap-4 rounded-xl px-4 py-3 text-left transition-colors focus:bg-muted focus:outline-none"
                     >
-                      <div className="flex size-10 items-center justify-center rounded-full bg-background border border-border">
+                      <div className="flex size-10 items-center justify-center rounded-full bg-background border border-border shadow-sm">
                         <item.icon className="size-5 text-primary" />
                       </div>
                       <div className="flex flex-col">
@@ -93,7 +95,7 @@ export default function CommandPalette({ isOpen, onClose }) {
                           {item.specialty || item.provider || item.location}
                         </span>
                       </div>
-                    </button>
+                    </motion.button>
                   ))}
                 </div>
               ) : (

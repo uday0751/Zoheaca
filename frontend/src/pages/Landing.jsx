@@ -66,7 +66,9 @@ export default function Landing() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className="mt-12 w-full max-w-3xl cursor-text rounded-3xl bg-card/60 p-2 shadow-2xl ring-1 ring-border/50 backdrop-blur-2xl sm:p-3 transition-all hover:bg-card/80 hover:shadow-primary/5 hover:ring-primary/20"
+            whileHover={{ scale: 1.02, boxShadow: "0 25px 50px -12px rgba(43,89,209,0.15)" }}
+            whileTap={{ scale: 0.99 }}
+            className="mt-12 w-full max-w-3xl cursor-text rounded-3xl bg-card/60 p-2 shadow-2xl ring-1 ring-border/50 backdrop-blur-2xl sm:p-3 transition-colors hover:bg-card/80 hover:ring-primary/40"
             onClick={() => setSearchOpen(true)}
           >
             <div className="pointer-events-none flex flex-col items-center gap-2 sm:flex-row">
@@ -84,9 +86,13 @@ export default function Landing() {
                 <span className="font-sans text-sm font-medium text-foreground">Near me</span>
               </div>
               
-              <button className="pointer-events-auto w-full rounded-2xl bg-primary px-8 py-4 font-sans text-sm font-semibold text-primary-foreground transition-all duration-300 hover:bg-primary/90 hover:shadow-[0_0_20px_rgba(43,89,209,0.3)] active:scale-[0.98] sm:w-auto sm:py-4">
+              <motion.button 
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                className="pointer-events-auto w-full rounded-2xl bg-primary px-8 py-4 font-sans text-sm font-semibold text-primary-foreground transition-colors duration-300 hover:bg-primary/90 hover:shadow-[0_0_20px_rgba(43,89,209,0.3)] sm:w-auto sm:py-4"
+              >
                 Find Care
-              </button>
+              </motion.button>
             </div>
           </motion.div>
 
@@ -103,17 +109,26 @@ export default function Landing() {
               { icon: MapPin, label: 'Hospitals', color: 'text-brand-sky', bg: 'bg-brand-sky/20', border: 'border-brand-sky/30', hover: 'hover:border-brand-sky/60' },
               { icon: ArrowRight, label: 'Explore All', color: 'text-foreground', bg: 'bg-muted', border: 'border-border', hover: 'hover:border-foreground/30' },
             ].map((item, i) => (
-              <Link
-                to="/patient"
+              <motion.div
                 key={i}
-                className={`group relative overflow-hidden flex cursor-pointer flex-col items-center gap-4 rounded-3xl border ${item.border} bg-card/40 p-8 backdrop-blur-md transition-all duration-500 hover:-translate-y-2 hover:bg-card/80 hover:shadow-xl ${item.hover}`}
+                whileHover={{ y: -8, scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                className="w-full"
               >
-                <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100"></div>
-                <div className={`relative flex size-14 items-center justify-center rounded-2xl ${item.bg} transition-transform duration-500 group-hover:scale-110 group-hover:rotate-3`}>
-                  <item.icon className={`size-7 ${item.color}`} />
-                </div>
-                <span className="relative font-sans text-sm font-semibold text-foreground tracking-wide">{item.label}</span>
-              </Link>
+                <Link
+                  to="/patient"
+                  className={`group relative overflow-hidden flex cursor-pointer flex-col items-center gap-4 rounded-3xl border ${item.border} bg-card/40 p-8 backdrop-blur-md transition-colors duration-500 hover:bg-card/80 hover:shadow-xl ${item.hover}`}
+                >
+                  <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100"></div>
+                  <motion.div 
+                    whileHover={{ scale: 1.1, rotate: 3 }}
+                    className={`relative flex size-14 items-center justify-center rounded-2xl ${item.bg} transition-colors duration-500`}
+                  >
+                    <item.icon className={`size-7 ${item.color}`} />
+                  </motion.div>
+                  <span className="relative font-sans text-sm font-semibold text-foreground tracking-wide">{item.label}</span>
+                </Link>
+              </motion.div>
             ))}
           </motion.div>
         </section>
@@ -153,7 +168,8 @@ export default function Landing() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.6 }}
-                className="md:col-span-2 group relative overflow-hidden rounded-[2.5rem] border border-border/50 bg-gradient-to-br from-card/80 to-background p-10 shadow-lg hover:shadow-xl transition-all"
+                whileHover={{ y: -8, scale: 1.01 }}
+                className="md:col-span-2 group relative overflow-hidden rounded-[2.5rem] border border-border/50 bg-gradient-to-br from-card/80 to-background p-10 shadow-lg hover:shadow-2xl transition-shadow"
               >
                 <div className="absolute right-0 top-0 h-full w-1/2 bg-[url('https://images.unsplash.com/photo-1576091160550-2173ff9e9e9c?q=80&w=1000')] bg-cover bg-center opacity-10 transition-opacity duration-700 group-hover:opacity-20 mask-image-gradient-l"></div>
                 <div className="relative z-10 flex h-full flex-col justify-between max-w-[60%]">
@@ -173,7 +189,8 @@ export default function Landing() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.6, delay: 0.1 }}
-                className="group relative overflow-hidden rounded-[2.5rem] border border-border/50 bg-gradient-to-br from-brand-sky/10 to-background p-10 shadow-lg hover:shadow-xl transition-all"
+                whileHover={{ y: -8, scale: 1.02 }}
+                className="group relative overflow-hidden rounded-[2.5rem] border border-border/50 bg-gradient-to-br from-brand-sky/10 to-background p-10 shadow-lg hover:shadow-2xl transition-shadow"
               >
                 <div className="absolute inset-0 bg-brand-sky/5 opacity-0 transition-opacity duration-500 group-hover:opacity-100"></div>
                 <div className="relative z-10 flex h-full flex-col justify-between">
@@ -193,7 +210,8 @@ export default function Landing() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.6, delay: 0.2 }}
-                className="md:col-span-3 group relative overflow-hidden rounded-[2.5rem] border border-border/50 bg-card p-10 shadow-lg hover:shadow-xl transition-all flex flex-col md:flex-row items-center justify-between gap-10"
+                whileHover={{ y: -8, scale: 1.01 }}
+                className="md:col-span-3 group relative overflow-hidden rounded-[2.5rem] border border-border/50 bg-card p-10 shadow-lg hover:shadow-2xl transition-shadow flex flex-col md:flex-row items-center justify-between gap-10"
               >
                 <div className="absolute inset-0 bg-grid-slate-200/[0.04] bg-[bottom_1px_center]"></div>
                 <div className="relative z-10 max-w-xl">
@@ -360,16 +378,20 @@ export default function Landing() {
               transition={{ delay: 0.2 }}
               className="mt-12 flex flex-col sm:flex-row items-center justify-center gap-6"
             >
-              <Link
-                to="/register"
-                className="group flex items-center justify-center gap-2 rounded-full bg-white px-8 py-4 font-sans text-base font-semibold text-foreground shadow-2xl transition-all hover:scale-105 active:scale-95 hover:shadow-[0_0_30px_rgba(255,255,255,0.3)]"
-              >
-                Create free account
-                <ChevronRight className="size-4 transition-transform group-hover:translate-x-1" />
-              </Link>
-              <Link to="/login" className="font-sans text-base font-semibold leading-6 text-white/90 hover:text-white transition-colors underline-offset-4 hover:underline">
-                Sign in to your dashboard
-              </Link>
+              <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+                <Link
+                  to="/register"
+                  className="group flex items-center justify-center gap-2 rounded-full bg-white px-8 py-4 font-sans text-base font-semibold text-foreground shadow-2xl transition-colors hover:bg-white/90 hover:shadow-[0_0_30px_rgba(255,255,255,0.3)]"
+                >
+                  Create free account
+                  <ChevronRight className="size-4 transition-transform group-hover:translate-x-1" />
+                </Link>
+              </motion.div>
+              <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+                <Link to="/login" className="font-sans text-base font-semibold leading-6 text-white/90 hover:text-white transition-colors underline-offset-4 hover:underline">
+                  Sign in to your dashboard
+                </Link>
+              </motion.div>
             </motion.div>
           </div>
         </section>
