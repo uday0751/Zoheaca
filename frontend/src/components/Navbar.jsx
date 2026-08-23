@@ -5,6 +5,7 @@ import { logout } from '../features/auth/authSlice';
 import { Bell, Search, User as UserIcon, Menu, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import CommandPalette from './CommandPalette';
+import Logo from './ui/Logo';
 
 export default function Navbar() {
   const { user } = useSelector((state) => state.auth);
@@ -50,11 +51,7 @@ export default function Navbar() {
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between px-6">
         {/* Logo */}
-        <Link to="/" className="flex items-center gap-2">
-          <span className="font-serif text-2xl font-bold tracking-tight text-foreground">
-            Zoheaca
-          </span>
-        </Link>
+        <Logo />
 
         {/* Desktop Nav */}
         <nav className="hidden items-center gap-1 rounded-full border border-border bg-card/50 p-1 backdrop-blur-md lg:flex shadow-sm">

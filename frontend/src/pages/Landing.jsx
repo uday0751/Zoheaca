@@ -4,6 +4,7 @@ import { Search, MapPin, Activity, Stethoscope, ArrowRight, ShieldCheck, Clock, 
 import { motion, useScroll, useTransform } from 'framer-motion';
 import Hero3D from '../components/landing/Hero3D';
 import CommandPalette from '../components/CommandPalette';
+import Logo from '../components/ui/Logo';
 
 export default function Landing() {
   const [searchOpen, setSearchOpen] = useState(false);
@@ -376,10 +377,8 @@ export default function Landing() {
         {/* === FOOTER === */}
         <footer className="w-full bg-background pt-16 pb-8 border-t border-border">
           <div className="mx-auto max-w-7xl px-6 lg:px-8 flex flex-col items-center">
-            <div className="flex items-center gap-2 mb-8">
-              <span className="font-serif text-2xl font-bold tracking-tight text-foreground">
-                Zoheaca
-              </span>
+            <div className="mb-8">
+              <Logo />
             </div>
             <div className="flex flex-wrap justify-center gap-x-8 gap-y-4 mb-12">
               {['Find Doctors', 'Hospitals', 'Lab Tests', 'AI Assistant', 'Privacy Policy', 'Terms of Service', 'Contact Support'].map((link) => (
