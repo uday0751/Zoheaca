@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { logout } from '../features/auth/authSlice';
 import { Bell, Search, User as UserIcon, Menu, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import CommandPalette from './CommandPalette';
 
 export default function Navbar() {
   const { user } = useSelector((state) => state.auth);
@@ -12,6 +13,7 @@ export default function Navbar() {
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -81,7 +83,10 @@ export default function Navbar() {
 
         {/* Desktop Right Actions */}
         <div className="hidden items-center gap-4 lg:flex">
-          <button className="flex size-9 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted">
+          <button 
+            onClick={() => setSearchOpen(true)}
+            className="flex size-9 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted"
+          >
             <Search className="size-4" />
           </button>
           
@@ -189,6 +194,8 @@ export default function Navbar() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <CommandPalette isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
     </motion.header>
   );
 }

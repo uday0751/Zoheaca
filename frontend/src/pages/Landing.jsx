@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { Search, MapPin, Activity, Stethoscope, ArrowRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import Hero3D from '../components/landing/Hero3D';
+import CommandPalette from '../components/CommandPalette';
 
 export default function Landing() {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
 
   return (
     <div className="relative min-h-screen overflow-hidden">
@@ -50,18 +51,15 @@ export default function Landing() {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.3 }}
-          className="mt-12 w-full max-w-3xl rounded-2xl bg-card p-2 shadow-xl ring-1 ring-border sm:p-3"
+          className="mt-12 w-full max-w-3xl rounded-2xl bg-card p-2 shadow-xl ring-1 ring-border sm:p-3 cursor-text"
+          onClick={() => setSearchOpen(true)}
         >
-          <div className="flex flex-col items-center gap-2 sm:flex-row">
+          <div className="flex flex-col items-center gap-2 sm:flex-row pointer-events-none">
             <div className="flex flex-1 items-center gap-3 px-4 py-3 sm:py-0">
               <Search className="size-5 text-muted-foreground" />
-              <input
-                type="text"
-                placeholder="Search doctors, hospitals, labs or tests..."
-                className="w-full bg-transparent font-sans text-base outline-none placeholder:text-muted-foreground"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
+              <span className="font-sans text-base text-muted-foreground">
+                Search doctors, hospitals, labs or tests...
+              </span>
             </div>
             
             <div className="hidden h-8 w-px bg-border sm:block"></div>
@@ -71,7 +69,7 @@ export default function Landing() {
               <span className="font-sans text-sm text-foreground">Near me</span>
             </div>
             
-            <button className="w-full rounded-xl bg-primary px-6 py-4 font-sans text-sm font-semibold text-primary-foreground transition-all hover:bg-primary/90 active:scale-[0.98] sm:w-auto sm:py-3">
+            <button className="w-full rounded-xl bg-primary px-6 py-4 font-sans text-sm font-semibold text-primary-foreground transition-all hover:bg-primary/90 active:scale-[0.98] sm:w-auto sm:py-3 pointer-events-auto">
               Find Care
             </button>
           </div>
@@ -103,6 +101,7 @@ export default function Landing() {
         </motion.div>
 
       </main>
+      <CommandPalette isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>
   );
 }
