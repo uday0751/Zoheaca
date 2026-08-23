@@ -1,280 +1,397 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, MapPin, Activity, Stethoscope, ArrowRight, ShieldCheck, Clock, BrainCircuit, HeartPulse, CheckCircle2 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Search, MapPin, Activity, Stethoscope, ArrowRight, ShieldCheck, Clock, BrainCircuit, HeartPulse, CheckCircle2, ChevronRight, Sparkles } from 'lucide-react';
+import { motion, useScroll, useTransform } from 'framer-motion';
 import Hero3D from '../components/landing/Hero3D';
 import CommandPalette from '../components/CommandPalette';
 
 export default function Landing() {
   const [searchOpen, setSearchOpen] = useState(false);
+  const containerRef = useRef(null);
+  
+  // Parallax effects for the "How it works" section
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ["start end", "end start"]
+  });
+  
+  const yImage = useTransform(scrollYProgress, [0, 1], ["-10%", "10%"]);
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-background">
+    <div className="relative min-h-screen bg-background overflow-hidden selection:bg-primary/20 selection:text-primary">
       {/* 3D Background */}
       <Hero3D />
 
       <main className="relative z-10 flex flex-col items-center justify-center">
         
         {/* === HERO SECTION === */}
-        <section className="flex min-h-[90vh] w-full flex-col items-center justify-center px-6 pt-24 pb-12 text-center">
-          {/* Animated Eyebrow */}
+        <section className="flex min-h-screen w-full flex-col items-center justify-center px-6 pt-24 pb-12 text-center">
           <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="mb-8 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 text-xs font-semibold uppercase tracking-widest text-primary backdrop-blur-sm"
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+            className="mb-8 flex items-center gap-2 rounded-full border border-primary/20 bg-background/50 px-5 py-2 text-xs font-semibold uppercase tracking-widest text-primary shadow-[0_0_20px_rgba(43,89,209,0.15)] backdrop-blur-md"
           >
+            <Sparkles className="size-4" />
             The Future of Connected Healthcare
           </motion.div>
 
-          {/* Headline */}
           <motion.h1
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.1 }}
-            className="max-w-4xl font-serif text-5xl font-medium tracking-tight text-foreground sm:text-6xl md:text-7xl lg:text-8xl"
+            transition={{ duration: 0.8, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+            className="max-w-4xl font-serif text-5xl font-medium tracking-tight text-foreground sm:text-6xl md:text-7xl lg:text-8xl drop-shadow-sm"
           >
             Healthcare, <br className="hidden sm:block" />
-            <span className="italic text-primary">connected</span> around you.
+            <span className="italic text-primary relative">
+              connected
+              <svg className="absolute -bottom-2 left-0 w-full" viewBox="0 0 200 9" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M2 7C48.5 2 110.5 1.5 198 7" stroke="currentColor" strokeWidth="3" strokeLinecap="round" className="text-primary/30" />
+              </svg>
+            </span> around you.
           </motion.h1>
 
-          {/* Subhead */}
           <motion.p
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.2 }}
-            className="mt-6 max-w-2xl font-sans text-lg text-muted-foreground sm:text-xl"
+            transition={{ duration: 0.8, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-8 max-w-2xl font-sans text-lg text-muted-foreground sm:text-xl leading-relaxed"
           >
             Discover doctors, hospitals, and diagnostic services. Manage appointments and keep your health records connected in one intelligent platform.
           </motion.p>
 
           {/* Product-grade Search Interface */}
           <motion.div
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.3 }}
-            className="mt-12 w-full max-w-3xl cursor-text rounded-2xl bg-card/80 p-2 shadow-xl ring-1 ring-border backdrop-blur-xl sm:p-3"
+            transition={{ duration: 0.8, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-12 w-full max-w-3xl cursor-text rounded-3xl bg-card/60 p-2 shadow-2xl ring-1 ring-border/50 backdrop-blur-2xl sm:p-3 transition-all hover:bg-card/80 hover:shadow-primary/5 hover:ring-primary/20"
             onClick={() => setSearchOpen(true)}
           >
             <div className="pointer-events-none flex flex-col items-center gap-2 sm:flex-row">
-              <div className="flex flex-1 items-center gap-3 px-4 py-3 sm:py-0">
+              <div className="flex flex-1 items-center gap-3 px-5 py-3 sm:py-0">
                 <Search className="size-5 text-muted-foreground" />
-                <span className="font-sans text-base text-muted-foreground">
+                <span className="font-sans text-base text-muted-foreground whitespace-nowrap overflow-hidden text-ellipsis">
                   Search doctors, hospitals, labs or tests...
                 </span>
               </div>
               
-              <div className="hidden h-8 w-px bg-border sm:block"></div>
+              <div className="hidden h-10 w-px bg-border/80 sm:block"></div>
               
-              <div className="flex w-full items-center gap-3 px-4 py-3 sm:w-auto sm:py-0">
+              <div className="flex w-full items-center gap-3 px-5 py-3 sm:w-auto sm:py-0">
                 <MapPin className="size-5 text-muted-foreground" />
-                <span className="font-sans text-sm text-foreground">Near me</span>
+                <span className="font-sans text-sm font-medium text-foreground">Near me</span>
               </div>
               
-              <button className="pointer-events-auto w-full rounded-xl bg-primary px-6 py-4 font-sans text-sm font-semibold text-primary-foreground transition-all hover:bg-primary/90 active:scale-[0.98] sm:w-auto sm:py-3 shadow-lg shadow-primary/20">
+              <button className="pointer-events-auto w-full rounded-2xl bg-primary px-8 py-4 font-sans text-sm font-semibold text-primary-foreground transition-all duration-300 hover:bg-primary/90 hover:shadow-[0_0_20px_rgba(43,89,209,0.3)] active:scale-[0.98] sm:w-auto sm:py-4">
                 Find Care
               </button>
             </div>
           </motion.div>
 
-          {/* Quick Actions */}
+          {/* Quick Actions / Bento Grid */}
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 1, delay: 0.6 }}
-            className="mt-20 grid grid-cols-2 gap-4 sm:grid-cols-4"
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1, delay: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-24 grid grid-cols-2 gap-4 sm:grid-cols-4 w-full max-w-5xl"
           >
             {[
-              { icon: Stethoscope, label: 'Doctors', color: 'text-brand-lake', bg: 'bg-brand-lake/10' },
-              { icon: Activity, label: 'Lab Tests', color: 'text-brand-mint', bg: 'bg-brand-mint/20' },
-              { icon: MapPin, label: 'Hospitals', color: 'text-brand-sky', bg: 'bg-brand-sky/20' },
-              { icon: ArrowRight, label: 'Explore All', color: 'text-foreground', bg: 'bg-border' },
+              { icon: Stethoscope, label: 'Doctors', color: 'text-brand-lake', bg: 'bg-brand-lake/10', border: 'border-brand-lake/20', hover: 'hover:border-brand-lake/50' },
+              { icon: Activity, label: 'Lab Tests', color: 'text-brand-mint', bg: 'bg-brand-mint/20', border: 'border-brand-mint/30', hover: 'hover:border-brand-mint/60' },
+              { icon: MapPin, label: 'Hospitals', color: 'text-brand-sky', bg: 'bg-brand-sky/20', border: 'border-brand-sky/30', hover: 'hover:border-brand-sky/60' },
+              { icon: ArrowRight, label: 'Explore All', color: 'text-foreground', bg: 'bg-muted', border: 'border-border', hover: 'hover:border-foreground/30' },
             ].map((item, i) => (
               <Link
                 to="/patient"
                 key={i}
-                className="group flex cursor-pointer flex-col items-center gap-3 rounded-2xl border border-border bg-card/50 p-6 backdrop-blur-md transition-all hover:-translate-y-1 hover:bg-card hover:shadow-lg"
+                className={`group relative overflow-hidden flex cursor-pointer flex-col items-center gap-4 rounded-3xl border ${item.border} bg-card/40 p-8 backdrop-blur-md transition-all duration-500 hover:-translate-y-2 hover:bg-card/80 hover:shadow-xl ${item.hover}`}
               >
-                <div className={`flex size-12 items-center justify-center rounded-full ${item.bg}`}>
-                  <item.icon className={`size-6 ${item.color}`} />
+                <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100"></div>
+                <div className={`relative flex size-14 items-center justify-center rounded-2xl ${item.bg} transition-transform duration-500 group-hover:scale-110 group-hover:rotate-3`}>
+                  <item.icon className={`size-7 ${item.color}`} />
                 </div>
-                <span className="font-sans text-sm font-medium text-foreground">{item.label}</span>
+                <span className="relative font-sans text-sm font-semibold text-foreground tracking-wide">{item.label}</span>
               </Link>
             ))}
           </motion.div>
         </section>
 
-        {/* === FEATURES SECTION === */}
-        <section className="w-full bg-card py-24 sm:py-32 border-t border-border relative">
-          <div className="absolute inset-0 bg-gradient-to-b from-background to-card opacity-50"></div>
+        {/* === BENTO FEATURES SECTION === */}
+        <section className="relative w-full bg-card/30 py-32 backdrop-blur-3xl border-t border-white/10">
+          {/* Decorative background glows */}
+          <div className="absolute left-0 top-0 size-[500px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand-lake/5 blur-[120px] pointer-events-none"></div>
+          <div className="absolute right-0 bottom-0 size-[600px] translate-x-1/3 translate-y-1/3 rounded-full bg-brand-mint/5 blur-[150px] pointer-events-none"></div>
+          
           <div className="relative mx-auto max-w-7xl px-6 lg:px-8">
-            <div className="mx-auto max-w-2xl sm:text-center">
-              <h2 className="font-serif text-3xl font-medium tracking-tight text-foreground sm:text-4xl">Everything you need to manage your health.</h2>
-              <p className="mt-6 font-sans text-lg leading-8 text-muted-foreground">
+            <div className="mx-auto max-w-2xl sm:text-center mb-20">
+              <motion.h2 
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: "-100px" }}
+                className="font-serif text-4xl font-medium tracking-tight text-foreground sm:text-5xl"
+              >
+                A connected ecosystem.
+              </motion.h2>
+              <motion.p 
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: "-100px" }}
+                transition={{ delay: 0.1 }}
+                className="mt-6 font-sans text-lg leading-8 text-muted-foreground"
+              >
                 We've redesigned the healthcare experience from the ground up to be seamless, intelligent, and entirely focused on you.
-              </p>
+              </motion.p>
             </div>
 
-            <div className="mx-auto mt-16 max-w-2xl sm:mt-20 lg:mt-24 lg:max-w-none">
-              <div className="grid max-w-xl grid-cols-1 gap-x-8 gap-y-16 lg:max-w-none lg:grid-cols-3">
-                {[
-                  {
-                    name: 'Unified Health Records',
-                    description: 'Your prescriptions, lab reports, and appointment history are automatically synced to an interactive timeline.',
-                    icon: ShieldCheck,
-                    color: 'text-brand-lake',
-                    bg: 'bg-brand-lake/10'
-                  },
-                  {
-                    name: 'AI Healthcare Assistant',
-                    description: 'Check symptoms and get personalized insights instantly with our secure, built-in AI intelligence orb.',
-                    icon: BrainCircuit,
-                    color: 'text-brand-mint',
-                    bg: 'bg-brand-mint/20'
-                  },
-                  {
-                    name: 'Zero-Wait Booking',
-                    description: 'See real-time availability for top-rated specialists and book confirmed appointments in under 30 seconds.',
-                    icon: Clock,
-                    color: 'text-brand-sky',
-                    bg: 'bg-brand-sky/20'
-                  },
-                ].map((feature, i) => (
-                  <motion.div 
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.5, delay: i * 0.1 }}
-                    key={feature.name} 
-                    className="flex flex-col rounded-3xl border border-border bg-background p-8 shadow-sm transition-shadow hover:shadow-md"
-                  >
-                    <div className={`mb-6 flex size-14 items-center justify-center rounded-2xl ${feature.bg}`}>
-                      <feature.icon className={`size-7 ${feature.color}`} aria-hidden="true" />
-                    </div>
-                    <dt className="font-serif text-xl font-medium text-foreground">
-                      {feature.name}
-                    </dt>
-                    <dd className="mt-4 flex flex-auto flex-col font-sans text-base leading-7 text-muted-foreground">
-                      <p className="flex-auto">{feature.description}</p>
-                    </dd>
-                  </motion.div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* === HOW IT WORKS SECTION === */}
-        <section className="w-full py-24 sm:py-32">
-          <div className="mx-auto max-w-7xl px-6 lg:px-8">
-            <div className="grid grid-cols-1 items-center gap-x-16 gap-y-12 lg:grid-cols-2">
+            {/* Bento Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 auto-rows-[320px]">
+              {/* Feature 1 (Spans 2 cols) */}
               <motion.div 
-                initial={{ opacity: 0, x: -30 }}
-                whileInView={{ opacity: 1, x: 0 }}
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.6 }}
+                className="md:col-span-2 group relative overflow-hidden rounded-[2.5rem] border border-border/50 bg-gradient-to-br from-card/80 to-background p-10 shadow-lg hover:shadow-xl transition-all"
               >
-                <h2 className="font-serif text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
-                  Intelligent care, <br />simplified into 3 steps.
-                </h2>
-                <p className="mt-6 font-sans text-lg text-muted-foreground">
-                  No more waiting on hold or dealing with fragmented paper records. Zoheaca connects the dots between you and your healthcare providers.
-                </p>
-
-                <div className="mt-10 max-w-xl space-y-8 text-base leading-7 text-foreground">
-                  {[
-                    { title: 'Search & Compare', desc: 'Find specialists by insurance, location, or rating.' },
-                    { title: 'Book Instantly', desc: 'Select a time slot and confirm your appointment.' },
-                    { title: 'Track & Manage', desc: 'Access your post-visit summary and lab results securely.' }
-                  ].map((step, i) => (
-                    <div key={i} className="flex gap-x-4">
-                      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground font-bold font-sans">
-                        {i + 1}
-                      </div>
-                      <div>
-                        <h3 className="font-serif text-xl font-medium text-foreground">{step.title}</h3>
-                        <p className="mt-1 font-sans text-muted-foreground">{step.desc}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </motion.div>
-              
-              <motion.div 
-                initial={{ opacity: 0, scale: 0.95 }}
-                whileInView={{ opacity: 1, scale: 1 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.6 }}
-                className="relative overflow-hidden rounded-3xl border border-border bg-card p-2 shadow-2xl"
-              >
-                <div className="absolute inset-0 bg-gradient-to-br from-brand-lake/10 to-transparent"></div>
-                <img
-                  src="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?q=80&w=2070&auto=format&fit=crop"
-                  alt="Doctor app interface"
-                  className="relative z-10 w-full rounded-2xl object-cover shadow-inner"
-                />
-                
-                {/* Floating UI Element */}
-                <motion.div 
-                  initial={{ y: 20, opacity: 0 }}
-                  whileInView={{ y: 0, opacity: 1 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: 0.3 }}
-                  className="absolute bottom-6 left-6 z-20 flex items-center gap-4 rounded-2xl border border-border bg-background/80 p-4 shadow-lg backdrop-blur-md"
-                >
-                  <div className="flex size-12 items-center justify-center rounded-full bg-brand-mint/20">
-                    <CheckCircle2 className="size-6 text-brand-mint" />
+                <div className="absolute right-0 top-0 h-full w-1/2 bg-[url('https://images.unsplash.com/photo-1576091160550-2173ff9e9e9c?q=80&w=1000')] bg-cover bg-center opacity-10 transition-opacity duration-700 group-hover:opacity-20 mask-image-gradient-l"></div>
+                <div className="relative z-10 flex h-full flex-col justify-between max-w-[60%]">
+                  <div className="flex size-14 items-center justify-center rounded-2xl bg-brand-lake/10 border border-brand-lake/20">
+                    <ShieldCheck className="size-7 text-brand-lake" />
                   </div>
                   <div>
-                    <p className="font-serif text-sm font-medium text-foreground">Appointment Confirmed</p>
-                    <p className="font-sans text-xs text-muted-foreground">Today at 2:30 PM</p>
+                    <h3 className="font-serif text-3xl font-medium text-foreground mb-3">Unified Health Records</h3>
+                    <p className="font-sans text-base text-muted-foreground">Your prescriptions, lab reports, and appointment history are automatically synced to an interactive timeline accessible anywhere.</p>
                   </div>
-                </motion.div>
+                </div>
+              </motion.div>
+
+              {/* Feature 2 (Spans 1 col) */}
+              <motion.div 
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.6, delay: 0.1 }}
+                className="group relative overflow-hidden rounded-[2.5rem] border border-border/50 bg-gradient-to-br from-brand-sky/10 to-background p-10 shadow-lg hover:shadow-xl transition-all"
+              >
+                <div className="absolute inset-0 bg-brand-sky/5 opacity-0 transition-opacity duration-500 group-hover:opacity-100"></div>
+                <div className="relative z-10 flex h-full flex-col justify-between">
+                  <div className="flex size-14 items-center justify-center rounded-2xl bg-white shadow-sm border border-border">
+                    <BrainCircuit className="size-7 text-brand-sky" />
+                  </div>
+                  <div>
+                    <h3 className="font-serif text-2xl font-medium text-foreground mb-3">AI Assistant</h3>
+                    <p className="font-sans text-sm text-muted-foreground">Check symptoms and get insights instantly with our secure, built-in AI intelligence orb.</p>
+                  </div>
+                </div>
+              </motion.div>
+
+              {/* Feature 3 (Spans 3 cols) */}
+              <motion.div 
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.6, delay: 0.2 }}
+                className="md:col-span-3 group relative overflow-hidden rounded-[2.5rem] border border-border/50 bg-card p-10 shadow-lg hover:shadow-xl transition-all flex flex-col md:flex-row items-center justify-between gap-10"
+              >
+                <div className="absolute inset-0 bg-grid-slate-200/[0.04] bg-[bottom_1px_center]"></div>
+                <div className="relative z-10 max-w-xl">
+                  <div className="flex size-14 items-center justify-center rounded-2xl bg-brand-mint/20 border border-brand-mint/30 mb-8">
+                    <Clock className="size-7 text-brand-mint" />
+                  </div>
+                  <h3 className="font-serif text-3xl font-medium text-foreground mb-4">Zero-Wait Booking Experience</h3>
+                  <p className="font-sans text-lg text-muted-foreground">See real-time availability for top-rated specialists and book confirmed appointments in under 30 seconds. No phone calls required.</p>
+                </div>
+                
+                {/* Abstract UI representation */}
+                <div className="relative z-10 w-full md:w-[400px] h-[200px] rounded-2xl border border-border bg-background/50 backdrop-blur-sm p-4 flex flex-col gap-3 shadow-2xl overflow-hidden group-hover:border-brand-mint/30 transition-colors duration-500">
+                  {[1, 2, 3].map((_, idx) => (
+                    <motion.div 
+                      key={idx}
+                      initial={{ x: 50, opacity: 0 }}
+                      whileInView={{ x: 0, opacity: 1 }}
+                      viewport={{ once: true }}
+                      transition={{ delay: 0.4 + (idx * 0.1) }}
+                      className="w-full h-12 rounded-xl bg-card border border-border flex items-center px-4 gap-4"
+                    >
+                      <div className="size-6 rounded-full bg-muted animate-pulse"></div>
+                      <div className="h-2 w-1/3 rounded-full bg-muted"></div>
+                      <div className="ml-auto h-6 w-16 rounded-md bg-brand-mint/20 border border-brand-mint/30"></div>
+                    </motion.div>
+                  ))}
+                  <div className="absolute bottom-0 left-0 w-full h-24 bg-gradient-to-t from-background to-transparent"></div>
+                </div>
               </motion.div>
             </div>
           </div>
         </section>
 
-        {/* === CTA SECTION === */}
-        <section className="relative w-full overflow-hidden border-t border-border bg-card">
-          <div className="absolute inset-0 bg-brand-lake/5"></div>
-          <div className="relative px-6 py-24 sm:px-6 sm:py-32 lg:px-8">
-            <div className="mx-auto max-w-2xl text-center">
-              <HeartPulse className="mx-auto mb-6 size-12 text-primary" />
-              <h2 className="font-serif text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
-                Take control of your health today.
-              </h2>
-              <p className="mx-auto mt-6 max-w-xl font-sans text-lg leading-8 text-muted-foreground">
-                Join thousands of patients who are experiencing healthcare the way it should be—seamless, secure, and smart.
-              </p>
-              <div className="mt-10 flex items-center justify-center gap-x-6">
-                <Link
-                  to="/register"
-                  className="rounded-full bg-primary px-8 py-3.5 font-sans text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:bg-primary/90 hover:scale-105 active:scale-95"
+        {/* === DYNAMIC SCROLL 'HOW IT WORKS' SECTION === */}
+        <section ref={containerRef} className="w-full py-32 bg-background relative border-t border-border">
+          <div className="mx-auto max-w-7xl px-6 lg:px-8">
+            <div className="grid grid-cols-1 gap-x-16 gap-y-16 lg:grid-cols-2 lg:items-start">
+              
+              <div className="lg:sticky lg:top-32">
+                <motion.div
+                  initial={{ opacity: 0, x: -30 }}
+                  whileInView={{ opacity: 1, x: 0 }}
+                  viewport={{ once: true }}
                 >
-                  Create free account
-                </Link>
-                <Link to="/login" className="font-sans text-sm font-semibold leading-6 text-foreground hover:text-primary transition-colors">
-                  Sign in <span aria-hidden="true">→</span>
-                </Link>
+                  <h2 className="font-serif text-4xl font-medium tracking-tight text-foreground sm:text-5xl">
+                    Intelligent care, <br />simplified.
+                  </h2>
+                  <p className="mt-6 font-sans text-lg text-muted-foreground">
+                    No more waiting on hold or dealing with fragmented paper records. Zoheaca connects the dots between you and your healthcare providers seamlessly.
+                  </p>
+
+                  <div className="mt-12 space-y-12">
+                    {[
+                      { title: 'Search & Compare', desc: 'Find specialists by insurance, location, or rating with our AI-powered semantic search engine.' },
+                      { title: 'Book Instantly', desc: 'Select a time slot and confirm your appointment with a single tap. No paperwork needed.' },
+                      { title: 'Track & Manage', desc: 'Access your post-visit summary, prescriptions, and lab results securely in your timeline.' }
+                    ].map((step, i) => (
+                      <div key={i} className="relative flex gap-x-6 group">
+                        {/* Connecting Line */}
+                        {i !== 2 && (
+                          <div className="absolute left-6 top-14 bottom-[-3rem] w-px bg-border group-hover:bg-primary/30 transition-colors"></div>
+                        )}
+                        <div className="relative z-10 flex size-12 shrink-0 items-center justify-center rounded-2xl bg-card border border-border shadow-sm text-foreground font-serif text-xl transition-all group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary group-hover:scale-110 group-hover:shadow-lg shadow-primary/20">
+                          {i + 1}
+                        </div>
+                        <div className="pt-2">
+                          <h3 className="font-sans text-xl font-semibold text-foreground group-hover:text-primary transition-colors">{step.title}</h3>
+                          <p className="mt-2 font-sans text-muted-foreground leading-relaxed">{step.desc}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </motion.div>
+              </div>
+              
+              {/* Sticky Image with Parallax */}
+              <div className="relative h-[600px] overflow-hidden rounded-[3rem] border border-border bg-card shadow-2xl lg:sticky lg:top-32">
+                <div className="absolute inset-0 bg-gradient-to-tr from-brand-lake/20 via-transparent to-transparent z-10"></div>
+                <motion.img
+                  style={{ y: yImage }}
+                  src="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?q=80&w=2070&auto=format&fit=crop"
+                  alt="Doctor app interface"
+                  className="absolute inset-0 h-[120%] w-full object-cover"
+                />
+                
+                {/* Floating Glass UI Elements */}
+                <motion.div 
+                  initial={{ x: 50, opacity: 0 }}
+                  whileInView={{ x: 0, opacity: 1 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: 0.3, type: "spring" }}
+                  className="absolute top-10 right-10 z-20 flex items-center gap-4 rounded-2xl border border-white/20 bg-white/10 p-4 shadow-2xl backdrop-blur-xl"
+                >
+                  <div className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                    <Stethoscope className="size-6" />
+                  </div>
+                  <div>
+                    <p className="font-serif text-sm font-medium text-white drop-shadow-md">Dr. Jenkins</p>
+                    <p className="font-sans text-xs text-white/80 drop-shadow-md">Available Now</p>
+                  </div>
+                </motion.div>
+
+                <motion.div 
+                  initial={{ y: 50, opacity: 0 }}
+                  whileInView={{ y: 0, opacity: 1 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: 0.5, type: "spring" }}
+                  className="absolute bottom-10 left-10 z-20 flex items-center gap-4 rounded-2xl border border-white/20 bg-white/10 p-5 shadow-2xl backdrop-blur-xl"
+                >
+                  <div className="flex size-12 items-center justify-center rounded-full bg-brand-mint text-brand-700 shadow-[0_0_15px_rgba(167,252,205,0.5)]">
+                    <CheckCircle2 className="size-6" />
+                  </div>
+                  <div>
+                    <p className="font-serif text-base font-medium text-white drop-shadow-md">Appointment Confirmed</p>
+                    <p className="font-sans text-sm text-white/80 drop-shadow-md">Today at 2:30 PM</p>
+                  </div>
+                </motion.div>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* === IMMERSIVE CTA SECTION === */}
+        <section className="relative w-full overflow-hidden border-y border-border bg-foreground text-background">
+          {/* Animated Background Gradients */}
+          <div className="absolute inset-0 opacity-40">
+            <div className="absolute -top-1/2 left-1/4 h-[800px] w-[800px] animate-[spin_20s_linear_infinite] rounded-full bg-brand-lake blur-[120px]"></div>
+            <div className="absolute -bottom-1/2 right-1/4 h-[600px] w-[600px] animate-[spin_15s_linear_infinite_reverse] rounded-full bg-brand-sky blur-[100px]"></div>
+          </div>
+          
+          <div className="relative px-6 py-32 sm:px-6 sm:py-40 lg:px-8 flex flex-col items-center text-center z-10 backdrop-blur-[2px]">
+            <motion.div
+              initial={{ scale: 0 }}
+              whileInView={{ scale: 1 }}
+              viewport={{ once: true }}
+              transition={{ type: "spring", bounce: 0.5 }}
+              className="mb-8 flex size-24 items-center justify-center rounded-full bg-white/10 border border-white/20 backdrop-blur-md shadow-2xl"
+            >
+              <HeartPulse className="size-10 text-white" />
+            </motion.div>
+            
+            <motion.h2 
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="font-serif text-4xl font-medium tracking-tight text-white sm:text-6xl drop-shadow-lg"
+            >
+              Take control of your health.
+            </motion.h2>
+            <motion.p 
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.1 }}
+              className="mx-auto mt-6 max-w-xl font-sans text-xl leading-relaxed text-white/80"
+            >
+              Join thousands of patients who are experiencing healthcare the way it should be—seamless, secure, and intelligent.
+            </motion.p>
+            
+            <motion.div 
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.2 }}
+              className="mt-12 flex flex-col sm:flex-row items-center justify-center gap-6"
+            >
+              <Link
+                to="/register"
+                className="group flex items-center justify-center gap-2 rounded-full bg-white px-8 py-4 font-sans text-base font-semibold text-foreground shadow-2xl transition-all hover:scale-105 active:scale-95 hover:shadow-[0_0_30px_rgba(255,255,255,0.3)]"
+              >
+                Create free account
+                <ChevronRight className="size-4 transition-transform group-hover:translate-x-1" />
+              </Link>
+              <Link to="/login" className="font-sans text-base font-semibold leading-6 text-white/90 hover:text-white transition-colors underline-offset-4 hover:underline">
+                Sign in to your dashboard
+              </Link>
+            </motion.div>
           </div>
         </section>
 
         {/* === FOOTER === */}
-        <footer className="w-full border-t border-border bg-background">
-          <div className="mx-auto max-w-7xl px-6 py-12 md:flex md:items-center md:justify-between lg:px-8">
-            <div className="flex justify-center space-x-6 md:order-2">
-              <span className="font-sans text-sm text-muted-foreground">Privacy Policy</span>
-              <span className="font-sans text-sm text-muted-foreground">Terms of Service</span>
-              <span className="font-sans text-sm text-muted-foreground">Contact Support</span>
+        <footer className="w-full bg-background pt-16 pb-8 border-t border-border">
+          <div className="mx-auto max-w-7xl px-6 lg:px-8 flex flex-col items-center">
+            <div className="flex items-center gap-2 mb-8">
+              <span className="font-serif text-2xl font-bold tracking-tight text-foreground">
+                Zoheaca
+              </span>
             </div>
-            <div className="mt-8 md:order-1 md:mt-0">
-              <p className="text-center font-sans text-xs leading-5 text-muted-foreground">
-                &copy; 2026 Zoheaca Healthcare, Inc. All rights reserved.
-              </p>
+            <div className="flex flex-wrap justify-center gap-x-8 gap-y-4 mb-12">
+              {['Find Doctors', 'Hospitals', 'Lab Tests', 'AI Assistant', 'Privacy Policy', 'Terms of Service', 'Contact Support'].map((link) => (
+                <span key={link} className="font-sans text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer transition-colors">
+                  {link}
+                </span>
+              ))}
             </div>
+            <div className="w-full h-px bg-border mb-8"></div>
+            <p className="text-center font-sans text-sm text-muted-foreground">
+              &copy; {new Date().getFullYear()} Zoheaca Healthcare, Inc. Designed for the future of care.
+            </p>
           </div>
         </footer>
 
