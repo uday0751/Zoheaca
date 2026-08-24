@@ -16,16 +16,16 @@ function Orb() {
     <Float speed={2} rotationIntensity={1} floatIntensity={2}>
       <Sphere ref={meshRef} args={[1.5, 64, 64]}>
         <MeshDistortMaterial
-          color="#cfdaf5" // Periwinkle Mist
+          color="#FAFAF9" // Off-white surface reflection
           attach="material"
           distort={0.4} // Soft organic distortion
           speed={1.5}
-          roughness={0.2}
-          metalness={0.1}
+          roughness={0.1}
+          metalness={0.2}
           clearcoat={1}
           clearcoatRoughness={0.1}
-          emissive="#2b59d1" // Lake Blue core
-          emissiveIntensity={0.2}
+          emissive="#0D9488" // Emerald core
+          emissiveIntensity={0.6}
         />
       </Sphere>
     </Float>
@@ -52,7 +52,7 @@ export default function Hero3D() {
       <Canvas camera={{ position: [0, 0, 5], fov: 45 }}>
         <ambientLight intensity={0.5} />
         <directionalLight position={[10, 10, 5]} intensity={1} />
-        <directionalLight position={[-10, -10, -5]} intensity={0.5} color="#2b59d1" />
+        <directionalLight position={[-10, -10, -5]} intensity={0.5} color="#14B8A6" />
         
         <Orb />
         <FloatingParticles />

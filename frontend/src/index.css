@@ -1,54 +1,65 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap');
+@import url('https://api.fontshare.com/v2/css?f[]=clash-display@400,500,600,700&display=swap');
 @import "tailwindcss";
 
 @theme {
-  /* Warm Intelligence Brand Colors */
-  --color-brand-parchment: #f6f3f1;
-  --color-brand-lake: #2b59d1;
-  --color-brand-periwinkle: #cfdaf5;
-  --color-brand-sky: #a0b5eb;
+  /* Clinical Warmth Brand Colors */
   --color-brand-mint: #a7fccd;
-  --color-brand-ink: #000000;
-  --color-brand-offblack: #242424;
-  --color-brand-graphite: #4e4d4d;
-  --color-brand-smoke: #797776;
-  --color-brand-ash: #cecac8;
+  --color-brand-teal: #0d9488;
+  --color-brand-lake: #2b59d1;
+  --color-brand-sky: #cfdaf5;
+  --color-brand-navy: #0f172a;
+  --color-brand-offwhite: #FAFAF9;
+  --color-brand-emerald: #0D9488;
+  --color-brand-slate: #334155;
+  --color-brand-ash: #E2E8F0;
+  --color-brand-surface: #FFFFFF;
+  --color-brand-ink: #020617;
 
   /* UI Aliases */
-  --color-background: var(--color-brand-parchment);
-  --color-foreground: var(--color-brand-offblack);
+  --color-background: #fafaf9;
+  --color-foreground: #0f172a;
   
-  --color-primary: var(--color-brand-lake);
+  --color-primary: #0d9488;
   --color-primary-foreground: #ffffff;
   
-  --color-secondary: var(--color-brand-periwinkle);
-  --color-secondary-foreground: var(--color-brand-lake);
+  --color-secondary: #f1f5f9;
+  --color-secondary-foreground: #1e293b;
   
-  --color-muted: var(--color-brand-ash);
-  --color-muted-foreground: var(--color-brand-smoke);
+  --color-muted: #f1f5f9;
+  --color-muted-foreground: #64748b;
   
-  --color-card: #ffffff; /* Contrast against parchment */
-  --color-card-foreground: var(--color-brand-offblack);
+  --color-card: #ffffff;
+  --color-card-foreground: #0f172a;
+
+  --color-popover: #ffffff;
+  --color-popover-foreground: #0f172a;
+
+  --color-accent: #f8fafc;
+  --color-accent-foreground: #0f172a;
+
+  --color-destructive: #ef4444;
+  --color-destructive-foreground: #fafaf9;
   
-  --color-border: var(--color-brand-ash);
-  --color-ring: var(--color-brand-lake);
+  --color-border: #e2e8f0;
+  --color-input: #e2e8f0;
+  --color-ring: #0d9488;
   
   /* Typography */
-  --font-serif: "Playfair Display", ui-serif, Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Clash Display', ui-serif, Georgia, serif;
   --font-mono: "Space Mono", ui-monospace, SFMono-Regular, monospace;
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   
   /* Radii */
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
+  --radius-lg: 20px;
+  --radius-xl: 32px;
   --radius-full: 9999px;
   
   /* Animations */
   --animate-fade-in: fade-in 0.3s ease-out;
   --animate-slide-up: slide-up 0.4s cubic-bezier(0.16, 1, 0.3, 1);
   --animate-scale-in: scale-in 0.2s ease-out;
+  --animate-shimmer: shimmer 2s infinite linear;
 
   @keyframes fade-in {
     from { opacity: 0; }
@@ -61,6 +72,10 @@
   @keyframes scale-in {
     from { opacity: 0; transform: scale(0.95); }
     to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
   }
 }
 
@@ -80,13 +95,13 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: var(--font-mono); /* UI string default is mono for the technical feel */
-    font-size: 14px;
+    font-family: var(--font-sans);
+    font-size: 15px; /* Slightly larger, more readable body */
   }
   
   h1, h2, h3, h4, h5, h6, .font-serif {
     font-family: var(--font-serif);
-    font-weight: 400; /* Editorial weight */
+    font-weight: 600; /* Confident weight for Outfit */
     letter-spacing: -0.02em;
   }
   

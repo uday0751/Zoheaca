@@ -1,14 +1,18 @@
 import { useState, useRef, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
-import { Apple, Eye, EyeOff, Loader2, CheckCircle2, AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Apple, Loader2, CheckCircle2, AlertCircle, ArrowRight, ShieldCheck, Mail, Lock } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import gsap from 'gsap';
 import { login } from '../../features/auth/authSlice';
 import Logo from '../../components/ui/Logo';
 import GoogleIcon from '../../components/GoogleIcon';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { PasswordInput } from '../../components/PasswordInput';
+import AuthLayout from '../../components/layout/AuthLayout';
+import { Star, Users } from 'lucide-react';
+
+// Floating Card for Login
 
 const TEST_CREDENTIALS = [
   { role: 'Patient', email: 'patient@zoheaca.com', password: 'Patient@123' },
@@ -17,12 +21,33 @@ const TEST_CREDENTIALS = [
   { role: 'Doctor', email: 'doctor@zoheaca.com', password: 'Doctor@123' },
   { role: 'Admin', email: 'admin@zoheaca.com', password: 'Admin@123' },
 ];
+const LoginFloatingCard = (
+  <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-white/10 p-5 backdrop-blur-xl shadow-2xl w-64">
+    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-brand-mint opacity-80"></div>
+    <div className="flex items-center gap-3 mb-2">
+      <div className="flex -space-x-2">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className={`size-8 rounded-full border-2 border-brand-lake bg-primary/20 flex items-center justify-center`}>
+            <Users className="size-4 text-white" />
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-0.5 text-brand-mint">
+        <Star className="size-3 fill-current" />
+        <Star className="size-3 fill-current" />
+        <Star className="size-3 fill-current" />
+        <Star className="size-3 fill-current" />
+        <Star className="size-3 fill-current" />
+      </div>
+    </div>
+    <h4 className="font-sans text-sm font-bold text-white tracking-wide mt-2">Trusted by 10,000+</h4>
+    <p className="text-xs font-medium text-white/70">Healthcare professionals globally</p>
+  </div>
+);
 
 export default function Login() {
-  const containerRef = useRef(null);
   const [form, setForm] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
-  const [focusedField, setFocusedField] = useState(null);
   const [formStatus, setFormStatus] = useState('idle'); // idle, loading, success
   const [showTestCreds, setShowTestCreds] = useState(false);
   
@@ -32,69 +57,33 @@ export default function Login() {
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // GSAP Choreography for the visual panel
-  useEffect(() => {
-    if (prefersReducedMotion) return;
-    
-    let ctx = gsap.context(() => {
-      const tl = gsap.timeline();
-      
-      // Image scale & fade in
-      tl.fromTo('.visual-image', 
-        { scale: 1.05, opacity: 0 },
-        { scale: 1, opacity: 1, duration: 1.5, ease: 'power2.out' }
-      );
-      
-      // Overlays and text stagger
-      tl.fromTo('.visual-overlay',
-        { opacity: 0 },
-        { opacity: 1, duration: 1, ease: 'power2.inOut' },
-        "-=1"
-      );
-      
-      tl.fromTo('.visual-text',
-        { y: 30, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.8, stagger: 0.15, ease: 'power3.out' },
-        "-=0.5"
-      );
-    }, containerRef);
-    
-    return () => ctx.revert();
-  }, [prefersReducedMotion]);
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setFormStatus('loading');
     
-    // Simulate slight delay for premium feel
     setTimeout(async () => {
       const result = await dispatch(login(form));
       if (login.fulfilled.match(result)) {
         setFormStatus('success');
         setTimeout(() => {
           navigate(`/${result.payload.user.role}`);
-        }, 800); // Shorter wait for login success morph
+        }, 800);
       } else {
         setFormStatus('idle');
       }
     }, 600);
   };
 
-  // Pre-fill test credentials
   const handlePrefill = (cred) => {
     setForm({ email: cred.email, password: cred.password });
     setShowTestCreds(false);
   };
 
-  // Framer Motion Variants
   const formStagger = {
     hidden: { opacity: 0 },
     visible: {
       opacity: 1,
-      transition: {
-        staggerChildren: 0.08,
-        delayChildren: prefersReducedMotion ? 0 : 0.6
-      }
+      transition: { staggerChildren: 0.08, delayChildren: prefersReducedMotion ? 0 : 0.3 }
     }
   };
 
@@ -104,56 +93,19 @@ export default function Login() {
   };
 
   return (
-    <div ref={containerRef} className="flex min-h-screen w-full bg-background selection:bg-primary/20 selection:text-primary lg:overflow-hidden">
-      
-      {/* LEFT: VISUAL PANEL (GSAP Animated) */}
-      <div className="relative hidden lg:flex lg:w-[55%] flex-col p-6 h-screen">
-        <div className="relative flex h-full w-full overflow-hidden rounded-[2rem] bg-card border border-border shadow-2xl">
-          
-          {/* Doctor Image */}
-          <div className="absolute inset-0 z-0 bg-brand-parchment">
-            <img 
-              src="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?q=80&w=2070&auto=format&fit=crop" 
-              alt="Doctor consulting with a patient" 
-              className="visual-image h-full w-full object-cover object-[center_20%]"
-            />
-          </div>
-          
-          {/* Warm Duotone Overlays */}
-          <div className="visual-overlay absolute inset-0 z-10 bg-gradient-to-tr from-brand-lake/80 via-primary/30 to-transparent mix-blend-multiply"></div>
-          <div className="visual-overlay absolute inset-0 z-10 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-80"></div>
-          
-          <div className="relative z-20 flex h-full flex-col justify-between p-12">
-            <Logo className="visual-text [&_span]:text-white" />
-            
-            <div className="max-w-xl text-left">
-              <div className="visual-text mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-medium uppercase tracking-widest text-white backdrop-blur-md">
-                <ShieldCheck className="size-4" />
-                Secure Portal
-              </div>
-              <h2 className="visual-text font-serif text-5xl font-medium tracking-tight text-white drop-shadow-md">
-                Welcome back to <br/> Zoheaca.
-              </h2>
-              <p className="visual-text mt-6 font-sans text-lg text-white/90 drop-shadow-sm max-w-md">
-                Trusted by 10,000+ doctors and hospitals worldwide to securely manage patient care.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* RIGHT: FORM PANEL (Framer Motion Animated) */}
-      <div className="flex w-full flex-col justify-center px-6 py-12 sm:px-12 lg:w-[45%] lg:px-20 xl:px-28 z-20 bg-background relative h-screen overflow-y-auto">
-        <div className="lg:hidden mb-12">
-          <Logo />
-        </div>
-        
-        <motion.div
-          variants={formStagger}
-          initial="hidden"
-          animate="visible"
-          className="mx-auto w-full max-w-md flex-1 flex flex-col justify-center py-10"
-        >
+    <AuthLayout
+      imageSrc="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?q=80&w=2070&auto=format&fit=crop"
+      imageAlt="Doctor consulting with a patient"
+      headline={<>Welcome back to <br/> Zoheaca.</>}
+      subheadline="Trusted by 10,000+ doctors and hospitals worldwide to securely manage patient care."
+      floatingCard={LoginFloatingCard}
+    >
+      <motion.div
+        variants={formStagger}
+        initial="hidden"
+        animate="visible"
+        className="w-full"
+      >
           <motion.div variants={itemFade} className="mb-10">
             <h1 className="font-serif text-3xl font-medium text-foreground">Sign in to your account</h1>
             <p className="mt-2 font-sans text-muted-foreground">
@@ -167,69 +119,32 @@ export default function Login() {
           <form onSubmit={handleSubmit} className="space-y-6">
             
             {/* Form Fields Stack */}
-            <motion.div variants={itemFade} className="space-y-5">
+            <motion.div variants={itemFade} className="space-y-6">
               
               {/* Email Field */}
-              <div className="space-y-1.5 relative">
-                <Label htmlFor="email" className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Email Address</Label>
-                <div className="relative">
-                  <Input
-                    id="email"
-                    type="email"
-                    required
-                    placeholder="john@example.com"
-                    value={form.email}
-                    onFocus={() => setFocusedField('email')}
-                    onBlur={() => setFocusedField(null)}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    className="h-12 bg-transparent transition-all border-border focus:border-transparent focus:ring-0"
-                  />
-                  {focusedField === 'email' && (
-                    <motion.div layoutId="focusRing" className="absolute inset-0 rounded-md border-2 border-primary pointer-events-none" transition={{ type: 'spring', bounce: 0.2, duration: 0.5 }} />
-                  )}
-                </div>
-              </div>
+              <Input
+                id="email"
+                type="email"
+                required
+                label="Email Address"
+                icon={Mail}
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+              />
 
               {/* Password Field */}
-              <div className="space-y-1.5 relative">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="password" className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Password</Label>
-                  <a href="#" className="text-sm font-medium text-primary hover:underline underline-offset-4 transition-all">
+              <div className="space-y-2">
+                <PasswordInput
+                  id="password"
+                  required
+                  label="Password"
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                />
+                <div className="flex justify-end">
+                  <a href="#" className="text-xs font-medium text-primary hover:underline underline-offset-4 transition-all">
                     Forgot password?
                   </a>
-                </div>
-                <div className="relative flex items-center">
-                  <Input
-                    id="password"
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    placeholder="Enter your password"
-                    value={form.password}
-                    onFocus={() => setFocusedField('password')}
-                    onBlur={() => setFocusedField(null)}
-                    onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    className="h-12 pr-10 bg-transparent transition-all border-border focus:border-transparent focus:ring-0"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 p-1 text-muted-foreground hover:text-foreground transition-colors outline-none rounded-md"
-                  >
-                    <AnimatePresence mode="wait" initial={false}>
-                      <motion.div
-                        key={showPassword ? 'hide' : 'show'}
-                        initial={{ opacity: 0, scale: 0.8 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.8 }}
-                        transition={{ duration: 0.15 }}
-                      >
-                        {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                      </motion.div>
-                    </AnimatePresence>
-                  </button>
-                  {focusedField === 'password' && (
-                    <motion.div layoutId="focusRing" className="absolute inset-0 rounded-md border-2 border-primary pointer-events-none" transition={{ type: 'spring', bounce: 0.2, duration: 0.5 }} />
-                  )}
                 </div>
               </div>
 
@@ -303,6 +218,11 @@ export default function Login() {
                   )}
                 </AnimatePresence>
               </motion.button>
+              
+              <div className="flex items-center justify-center gap-1.5 mt-4 text-muted-foreground">
+                <Lock className="size-3" />
+                <span className="text-[10px] uppercase tracking-wider font-medium">Your health data is encrypted and private</span>
+              </div>
             </motion.div>
 
             {/* Social Auth */}
@@ -366,9 +286,7 @@ export default function Login() {
               )}
             </AnimatePresence>
           </motion.div>
-
         </motion.div>
-      </div>
-    </div>
+    </AuthLayout>
   );
 }
