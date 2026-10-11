@@ -75,21 +75,29 @@ export default function DoctorDetail() {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const [doctors, appts] = await Promise.all([listHospitalDoctors(), listHospitalAppointments()]);
-      if (cancelled) return;
-      const found = doctors.find((d) => d._id === id);
-      if (!found) {
-        setNotFound(true);
-      } else {
-        setDoctor(found);
-        setAppointments(appts);
+      setLoadError(null);
+      setNotFound(false);
+      try {
+        const [doctors, appts] = await Promise.all([listHospitalDoctors(), listHospitalAppointments()]);
+        if (cancelled) return;
+        const found = (doctors || []).find((d) => d._id === id);
+        if (!found) {
+          setNotFound(true);
+        } else {
+          setDoctor(found);
+          setAppointments(appts || []);
+        }
+      } catch (err) {
+        if (!cancelled) setLoadError(err.response?.data?.message || 'Unable to reach the Zoheaca API cluster.');
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      setLoading(false);
     })();
     return () => {
       cancelled = true;
@@ -121,6 +129,23 @@ export default function DoctorDetail() {
     return (
       <HospitalLayout>
         <div className="p-8 text-body-sm text-on-surface-variant">Loading doctor profile…</div>
+      </HospitalLayout>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <HospitalLayout>
+        <div className="flex flex-col items-center justify-center gap-4 p-16 text-center">
+          <span className="material-symbols-outlined text-4xl text-destructive">error</span>
+          <p className="text-body-default text-on-surface-variant">{loadError}</p>
+          <button
+            onClick={() => window.location.reload()}
+            className="rounded-xl bg-primary px-5 py-2.5 text-body-sm font-semibold text-on-primary hover:bg-primary-hover"
+          >
+            Retry
+          </button>
+        </div>
       </HospitalLayout>
     );
   }

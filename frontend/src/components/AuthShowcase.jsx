@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
+import ZoheacaLogo from './brand/ZoheacaLogo';
 
 export default function AuthShowcase() {
   return (
-    <div className="relative flex h-full min-h-[640px] w-full flex-col justify-between overflow-hidden bg-gradient-to-b from-[#3d2f7a] via-[#241a45] to-[#0a0714] p-6">
+    <div className="relative flex h-full min-h-[640px] w-full flex-col justify-between overflow-hidden bg-gradient-to-b from-[#0B2854] via-[#08203E] to-[#00132B] p-6">
       {/* dusk sky glow */}
-      <div className="pointer-events-none absolute left-1/2 top-[28%] h-64 w-64 -translate-x-1/2 rounded-full bg-primary/40 blur-[90px]" />
-      <div className="pointer-events-none absolute right-0 top-0 h-72 w-72 rounded-full bg-secondary-container/20 blur-[100px]" />
+      <div className="pointer-events-none absolute left-1/2 top-[28%] h-64 w-64 -translate-x-1/2 rounded-full bg-[#0FA87A]/30 blur-[90px]" />
+      <div className="pointer-events-none absolute right-0 top-0 h-72 w-72 rounded-full bg-emerald-500/10 blur-[100px]" />
 
       {/* rolling hill silhouette */}
       <svg
@@ -24,12 +25,12 @@ export default function AuthShowcase() {
         />
         <defs>
           <linearGradient id="hillGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#241a45" />
-            <stop offset="100%" stopColor="#0d0a1c" />
+            <stop offset="0%" stopColor="#082B55" />
+            <stop offset="100%" stopColor="#05172E" />
           </linearGradient>
           <linearGradient id="hillGradientLow" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#120d24" />
-            <stop offset="100%" stopColor="#050308" />
+            <stop offset="0%" stopColor="#051830" />
+            <stop offset="100%" stopColor="#020B17" />
           </linearGradient>
         </defs>
       </svg>
@@ -68,7 +69,7 @@ export default function AuthShowcase() {
       </div>
 
       <div className="relative z-10 flex items-center justify-between">
-        <span className="text-lg font-bold tracking-tight text-white">Zoheaca</span>
+        <ZoheacaLogo to="/" size="sm" textColor="text-white" />
         <Link
           to="/"
           className="flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-body-sm text-white backdrop-blur-md transition hover:bg-white/20"

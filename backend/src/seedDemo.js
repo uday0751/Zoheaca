@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import { connectDB } from './config/db.js';
 import User from './models/User.js';
@@ -198,7 +199,9 @@ function shuffle(arr) {
 }
 
 async function seedDemo() {
-  await connectDB();
+  if (mongoose.connection.readyState === 0) {
+    await connectDB();
+  }
 
   const hospitalUser = await User.findOne({ email: HOSPITAL_EMAIL });
   if (!hospitalUser) {
@@ -912,10 +915,16 @@ async function seedDemo() {
   console.log(`Created ${seededSecurityEvents.length} security events and 12 admin audit entries.`);
 
   console.log('Demo seed complete.');
-  process.exit(0);
+  return true;
 }
 
-seedDemo().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+export { seedDemo };
+
+if (process.argv[1] && process.argv[1].endsWith('seedDemo.js')) {
+  seedDemo()
+    .then(() => process.exit(0))
+    .catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
+}

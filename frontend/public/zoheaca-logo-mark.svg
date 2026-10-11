@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%">
+  <rect width="100" height="100" rx="26" fill="#0FA87A"/>
+  <!-- Central crossbar and vertical stem '+' combined with 'Z' -->
+  <g stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <!-- 'Z' contour -->
+    <path d="M 25 27 L 75 27 L 30 73 L 75 73" />
+    <!-- Vertical Medical Stem -->
+    <line x1="50" y1="27" x2="50" y2="73" />
+    <!-- Horizontal Crossbar -->
+    <line x1="33" y1="50" x2="67" y2="50" />
+  </g>
+</svg>

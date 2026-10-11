@@ -7,11 +7,11 @@ import DoctorLayout from './DoctorLayout';
 import AppointmentDetailDrawer from './AppointmentDetailDrawer';
 
 const STATUS_BADGE = {
-  pending: 'bg-warning/15 text-warning',
-  confirmed: 'bg-secondary/15 text-secondary',
-  completed: 'bg-primary/15 text-primary',
-  rejected: 'bg-destructive/10 text-destructive',
-  cancelled: 'bg-destructive/10 text-destructive',
+  pending: 'bg-amber-50 text-amber-700 border border-amber-200',
+  confirmed: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+  completed: 'bg-teal-50 text-teal-700 border border-teal-200',
+  rejected: 'bg-rose-50 text-rose-700 border border-rose-200',
+  cancelled: 'bg-slate-100 text-slate-600 border border-slate-200',
 };
 
 function initials(name) {
@@ -138,15 +138,15 @@ export default function DoctorPatientDetail() {
 
         {/* Header */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="relative overflow-hidden rounded-2xl bg-primary p-6 text-on-primary shadow-sm lg:col-span-5">
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0FA87A] via-emerald-700 to-teal-900 p-6 text-white shadow-md lg:col-span-5">
             <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/10 blur-2xl" />
             <div className="relative z-10 flex items-center gap-4">
               <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-full bg-white/20 text-xl font-semibold">
                 {initials(patient.name)}
               </div>
               <div className="min-w-0">
-                <h1 className="truncate text-h2 text-on-primary">{patient.name}</h1>
-                <p className="text-body-sm text-on-primary/80">
+                <h1 className="truncate text-h2 text-white">{patient.name}</h1>
+                <p className="text-body-sm text-emerald-100">
                   {patient.gender ? `${patient.gender.charAt(0).toUpperCase()}${patient.gender.slice(1)}` : 'Gender not set'}
                   {age !== null ? ` • ${age} yrs` : ''}
                 </p>
@@ -187,14 +187,14 @@ export default function DoctorPatientDetail() {
                 <button
                   key={appt._id}
                   onClick={() => setSelected(appt)}
-                  className={`flex flex-col gap-3 rounded-xl border-l-4 border border-border bg-surface p-4 text-left transition-colors hover:border-primary/40 hover:bg-surface-container-high sm:flex-row sm:items-center sm:justify-between ${
-                    (STATUS_BADGE[appt.status] || STATUS_BADGE.pending).includes('primary')
-                      ? 'border-l-primary'
-                      : (STATUS_BADGE[appt.status] || '').includes('warning')
-                      ? 'border-l-warning'
-                      : (STATUS_BADGE[appt.status] || '').includes('secondary')
-                      ? 'border-l-secondary'
-                      : 'border-l-destructive'
+                  className={`flex flex-col gap-3 rounded-xl border-l-4 border border-border bg-surface p-4 text-left transition-colors hover:border-emerald-300 hover:bg-surface-container-high sm:flex-row sm:items-center sm:justify-between ${
+                    appt.status === 'confirmed'
+                      ? 'border-l-emerald-600'
+                      : appt.status === 'completed'
+                      ? 'border-l-teal-600'
+                      : appt.status === 'pending'
+                      ? 'border-l-amber-500'
+                      : 'border-l-rose-500'
                   }`}
                 >
                   <div className="flex-1">
@@ -226,7 +226,7 @@ export default function DoctorPatientDetail() {
                           e.stopPropagation();
                           handleStatus(appt._id, 'confirmed');
                         }}
-                        className={`rounded-md bg-primary px-3 py-1.5 text-caption-label font-medium text-on-primary hover:bg-primary/90 ${
+                        className={`rounded-md bg-emerald-600 px-3 py-1.5 text-caption-label font-medium text-white hover:bg-emerald-700 ${
                           actingId === appt._id ? 'pointer-events-none opacity-60' : ''
                         }`}
                       >
@@ -284,9 +284,9 @@ export default function DoctorPatientDetail() {
 
 function StatCard({ label, value, icon, tone = 'primary' }) {
   const toneClasses = {
-    primary: 'bg-primary/10 text-primary',
-    warning: 'bg-warning/15 text-warning',
-    destructive: 'bg-destructive/10 text-destructive',
+    primary: 'bg-emerald-50 text-emerald-600 border border-emerald-100',
+    warning: 'bg-amber-50 text-amber-600 border border-amber-100',
+    destructive: 'bg-rose-50 text-rose-600 border border-rose-100',
   };
   return (
     <div className="flex flex-col justify-between rounded-2xl border border-border bg-surface-container p-5 shadow-sm">

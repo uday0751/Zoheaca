@@ -1,241 +1,529 @@
-import { useEffect, useMemo, useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import HospitalLayout from './HospitalLayout';
+import {
+  Users,
+  ShieldCheck,
+  Plus,
+  Search,
+  Filter,
+  DoorOpen,
+  HeartPulse,
+  Building2,
+  Clock,
+  CheckCircle2,
+  Mail,
+  Phone,
+  Key,
+  UserPlus,
+  Eye,
+  MoreVertical,
+  Activity,
+  SlidersHorizontal,
+  Lock,
+} from 'lucide-react';
+
 import { listHospitalStaff } from '../../api/hospital';
 import { STAFF_ROLES, ROLE_META, PERMISSIONS } from '../../constants/staffRoles';
 
-function initials(name = '') {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join('');
-}
+import StaffDetailDrawer from './components/StaffDetailDrawer';
+import AddStaffQuickModal from './components/AddStaffQuickModal';
+import EmptyState from './components/ui/EmptyState';
+import { TableSkeleton } from './components/ui/Skeleton';
 
 export default function HospitalStaff() {
   const navigate = useNavigate();
-  const [staff, setStaff] = useState([]);
+  const [staffList, setStaffList] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedRole, setSelectedRole] = useState('receptionist');
-  const [search, setSearch] = useState('');
+  const [loadError, setLoadError] = useState(null);
+  const [selectedRole, setSelectedRole] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Modals
+  const [selectedStaff, setSelectedStaff] = useState(null);
+  const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
+  const [addStaffOpen, setAddStaffOpen] = useState(false);
+
+  // Toast
+  const [toastMsg, setToastMsg] = useState(null);
+  const showToast = (msg) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 3000);
+  };
 
   const load = async () => {
     setLoading(true);
-    const list = await listHospitalStaff();
-    setStaff(list);
-    setLoading(false);
+    setLoadError(null);
+    try {
+      const staff = await listHospitalStaff();
+      setStaffList(staff || []);
+    } catch (err) {
+      setLoadError(err.response?.data?.message || 'Unable to reach the Zoheaca API cluster.');
+      setStaffList([]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
     load();
   }, []);
 
-  const roleStats = useMemo(() => {
-    return STAFF_ROLES.map((role) => {
-      const members = staff.filter((s) => s.staffRole === role);
-      const privileges = new Set(members.flatMap((m) => m.permissions || []));
-      return { role, count: members.length, privileges: privileges.size };
+  const handleStaffAdded = (newStaff) => {
+    showToast(`Staff member ${newStaff.user?.name || ''} created successfully.`);
+    load();
+  };
+
+  const filteredStaff = useMemo(() => {
+    return staffList.filter((s) => {
+      const user = s.user || {};
+      if (selectedRole !== 'All' && s.staffRole !== selectedRole) return false;
+      if (statusFilter !== 'All' && user.accountStatus !== statusFilter) return false;
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        const matchName = (user.name || '').toLowerCase().includes(q);
+        const matchEmail = (user.email || '').toLowerCase().includes(q);
+        const matchPhone = (user.phone || '').toLowerCase().includes(q);
+        if (!matchName && !matchEmail && !matchPhone) return false;
+      }
+      return true;
     });
-  }, [staff]);
+  }, [staffList, selectedRole, statusFilter, searchQuery]);
 
-  const roster = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return staff
-      .filter((s) => s.staffRole === selectedRole)
-      .filter((s) => {
-        if (!q) return true;
-        return s.user?.name?.toLowerCase().includes(q) || s.user?.email?.toLowerCase().includes(q);
-      });
-  }, [staff, selectedRole, search]);
-
-  const activeMeta = ROLE_META[selectedRole];
+  const activeCount = staffList.filter((s) => s.user?.accountStatus === 'active').length;
 
   return (
-    <HospitalLayout>
-      <div className="relative mx-auto flex w-full max-w-[1440px] flex-col gap-8 overflow-hidden p-8">
-        <div className="pointer-events-none absolute -right-40 -top-40 h-96 w-96 rounded-full bg-primary/5 blur-[120px]" />
-        <div className="pointer-events-none absolute -left-40 bottom-0 h-80 w-80 rounded-full bg-secondary/5 blur-[100px]" />
+    <HospitalLayout activeTitle="Staff & Access Control">
+      
+      {/* Toast Alert */}
+      {toastMsg && (
+        <div className="fixed top-20 right-8 z-50 flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-white text-xs font-semibold shadow-2xl animate-in slide-in-from-top-4 duration-200">
+          <CheckCircle2 className="h-4 w-4 text-[#0FA87A]" />
+          <span>{toastMsg}</span>
+        </div>
+      )}
 
-        {/* Header */}
-        <header className="z-10 flex flex-col justify-between gap-6 md:flex-row md:items-end">
+      <div className="space-y-6 pb-12">
+        
+        {/* ── 1. Top Header & Toolbar ── */}
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
           <div>
-            <div className="mb-2 flex items-center gap-2">
-              <span className="material-symbols-outlined text-primary">shield_person</span>
-              <span className="text-caption-label uppercase tracking-widest text-primary">Security &amp; Access</span>
+            <div className="flex items-center gap-2.5 mb-1">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-[#0FA87A] border border-emerald-200 shadow-xs">
+                <Users className="h-5 w-5" />
+              </div>
+              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+                Staff & Access Control
+              </h1>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 border border-emerald-200">
+                <ShieldCheck className="h-3 w-3 text-emerald-600" />
+                RBAC Security Active
+              </span>
             </div>
-            <h1 className="text-h1 text-on-surface">Staff Management</h1>
-            <p className="mt-2 max-w-2xl text-body-default text-on-surface-variant">
-              Manage front-desk and coordination staff, grouped by role. Doctors are managed separately under
-              Doctors.
+            <p className="text-xs text-slate-500">
+              Manage front-desk coordinators, ward nursing leads, and administrative role-based access permissions.
             </p>
           </div>
-          <div className="flex items-center gap-3">
+
+          {/* Action buttons */}
+          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
             <button
-              disabled
-              title="Audit logs are coming soon"
-              className="flex cursor-not-allowed items-center gap-2 rounded-xl bg-surface-container-high px-5 py-3 text-body-sm font-semibold text-on-surface-variant opacity-60"
+              onClick={() => navigate('/hospital/activity-logs')}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-xs transition"
             >
-              <span className="material-symbols-outlined text-[20px]">history</span>
-              Audit Logs
+              <Activity className="h-3.5 w-3.5 text-slate-500" />
+              <span>Audit Access Logs</span>
             </button>
+
             <button
-              onClick={() => navigate(`/hospital/staff/add?role=${selectedRole}`)}
-              className="flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-body-sm font-semibold text-on-primary shadow-sm transition-all hover:bg-primary-hover hover:shadow-md"
+              onClick={() => setAddStaffOpen(true)}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0FA87A] hover:bg-[#0c8e66] text-white text-xs font-bold shadow-sm hover:shadow-md transition active:scale-[0.98]"
             >
-              <span className="material-symbols-outlined text-[20px]">add</span>
-              Add Staff
+              <UserPlus className="h-4 w-4" />
+              <span>Add Staff Member</span>
             </button>
           </div>
-        </header>
+        </div>
 
-        {/* Main grid */}
-        <div className="z-10 grid w-full flex-1 grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left: role list */}
-          <div className="flex flex-col gap-4 lg:col-span-4">
-            <div className="relative w-full">
-              <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant/50">
-                search
+        {/* ── 2. Executive Staff KPI Cards ── */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          
+          {/* KPI 1: Total Staff */}
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-300 transition-all group">
+            <div className="flex items-center justify-between text-slate-400 mb-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Total Enrolled Staff</span>
+              <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#0FA87A] flex items-center justify-center group-hover:scale-110 transition-transform">
+                <Users className="h-4 w-4" />
+              </div>
+            </div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-2xl font-extrabold text-slate-900 tracking-tight font-mono">
+                {staffList.length}
               </span>
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search staff by name or email..."
-                type="text"
-                className="w-full rounded-xl bg-surface-container py-3 pl-12 pr-4 text-body-default text-on-surface outline-none transition-colors placeholder:text-on-surface-variant/50 hover:bg-surface-container-high focus:bg-surface-container-highest focus:ring-2 focus:ring-primary/30"
-              />
+              <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                {staffList.length ? `${Math.round((activeCount / staffList.length) * 100)}% Active` : '—'}
+              </span>
             </div>
-
-            <div className="flex flex-col gap-3">
-              {roleStats.map(({ role, count, privileges }) => {
-                const meta = ROLE_META[role];
-                const active = role === selectedRole;
-                return (
-                  <button
-                    key={role}
-                    onClick={() => setSelectedRole(role)}
-                    className={`group relative flex w-full items-start gap-4 overflow-hidden rounded-2xl p-5 text-left transition-transform hover:scale-[1.01] ${
-                      active
-                        ? 'bg-primary/10 shadow-sm'
-                        : 'bg-surface-container hover:bg-surface-container-high'
-                    }`}
-                  >
-                    {active && <div className="absolute bottom-0 left-0 top-0 w-1 rounded-l-2xl bg-primary" />}
-                    <div
-                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${
-                        active ? 'bg-primary/20' : 'bg-surface-container-high group-hover:bg-surface-variant/30'
-                      }`}
-                    >
-                      <span className={`material-symbols-outlined ${active ? 'text-primary' : 'text-on-surface-variant'}`}>
-                        {meta.icon}
-                      </span>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-body-lg font-semibold text-on-surface">{meta.label}</h3>
-                      <p className="mt-1 line-clamp-1 text-body-sm text-on-surface-variant">{meta.description}</p>
-                      <div className="mt-3 flex items-center gap-4">
-                        <div className="flex items-center gap-1.5 text-[12px] font-medium text-on-surface-variant">
-                          <span className="material-symbols-outlined text-[16px]">group</span> {count}{' '}
-                          {count === 1 ? 'User' : 'Users'}
-                        </div>
-                        <div className="flex items-center gap-1.5 text-[12px] font-medium text-on-surface-variant">
-                          <span className="material-symbols-outlined text-[16px]">key</span> {privileges} Privileges
-                        </div>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+            <p className="text-[11px] text-slate-400 mt-1">Across this organization</p>
           </div>
 
-          {/* Right: roster for selected role */}
-          <div className="relative flex flex-col overflow-hidden rounded-3xl bg-surface-container-lowest shadow-lg lg:col-span-8">
-            <div className="sticky top-0 z-20 flex flex-col justify-between gap-4 border-b border-surface-container-high bg-surface-container-lowest/90 p-6 backdrop-blur-md sm:flex-row sm:items-center md:p-8">
-              <div className="flex items-center gap-4">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
-                  <span className="material-symbols-outlined text-[28px] text-primary">{activeMeta.icon}</span>
-                </div>
-                <div>
-                  <div className="flex items-center gap-3">
-                    <h2 className="m-0 text-h2-mobile leading-none text-on-surface md:text-h2">{activeMeta.label}</h2>
-                    <span className="rounded-md bg-surface-variant/20 px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-on-surface-variant">
-                      {roleStats.find((r) => r.role === selectedRole)?.count || 0} on team
-                    </span>
+          {/* KPI 2: Active Accounts */}
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-300 transition-all group">
+            <div className="flex items-center justify-between text-slate-400 mb-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Active Accounts</span>
+              <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                <Clock className="h-4 w-4" />
+              </div>
+            </div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-2xl font-extrabold text-slate-900 tracking-tight font-mono">
+                {activeCount}
+              </span>
+              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                of {staffList.length}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-400 mt-1">Based on account status</p>
+          </div>
+
+          {/* KPI 3: Roles & Permissions */}
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-purple-300 transition-all group">
+            <div className="flex items-center justify-between text-slate-400 mb-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">RBAC Role Categories</span>
+              <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                <Key className="h-4 w-4" />
+              </div>
+            </div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-2xl font-extrabold text-slate-900 tracking-tight font-mono">
+                {STAFF_ROLES.length} Roles
+              </span>
+              <span className="text-xs font-bold text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200">
+                {PERMISSIONS.length} Permissions
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-400 mt-1">Strict departmental privilege separation</p>
+          </div>
+
+          {/* KPI 4: Permission Control */}
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-300 transition-all group">
+            <div className="flex items-center justify-between text-slate-400 mb-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Permission Control</span>
+              <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                <ShieldCheck className="h-4 w-4" />
+              </div>
+            </div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-xl font-extrabold text-slate-900 tracking-tight">
+                Admin-Managed
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-400 mt-1">Granted via the platform admin console</p>
+          </div>
+
+        </div>
+
+        {/* ── 3. Role Overview Badges Grid ── */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {STAFF_ROLES.map((role) => {
+            const meta = ROLE_META[role] || { label: role, description: '' };
+            const isSelected = selectedRole === role;
+            const staffInRole = staffList.filter((s) => s.staffRole === role);
+            const activeInRole = staffInRole.filter((s) => s.user?.accountStatus === 'active').length;
+
+            return (
+              <div
+                key={role}
+                onClick={() => setSelectedRole(isSelected ? 'All' : role)}
+                className={`p-4 rounded-2xl border transition-all cursor-pointer shadow-xs ${
+                  isSelected
+                    ? 'border-[#0FA87A] bg-emerald-50/40 shadow-sm ring-2 ring-[#0FA87A]/20'
+                    : 'border-slate-200 bg-white hover:bg-slate-50'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="w-3 h-3 rounded-full bg-[#0FA87A]" />
+                    <h3 className="font-bold text-slate-900 text-xs">{meta.label}</h3>
                   </div>
-                  <p className="mt-1 text-body-sm text-on-surface-variant">{activeMeta.description}</p>
+                  <span className="font-mono text-xs font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full">
+                    {staffInRole.length}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 leading-relaxed line-clamp-2">
+                  {meta.description}
+                </p>
+                <div className="flex justify-between items-center text-[10.5px] pt-2 mt-2 border-t border-slate-100 text-slate-500">
+                  <span>{activeInRole} active</span>
+                  <span className="text-[#0FA87A] font-bold">
+                    {isSelected ? '✓ Filtering' : 'Click to filter'}
+                  </span>
                 </div>
               </div>
-              <button
-                onClick={() => navigate(`/hospital/staff/add?role=${selectedRole}`)}
-                className="shrink-0 rounded-xl bg-primary px-5 py-2.5 text-body-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary-hover"
-              >
-                Add {activeMeta.label}
-              </button>
+            );
+          })}
+        </div>
+
+        {/* ── 4. Tabs & Search / Filter Controls ── */}
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3.5">
+          
+          {/* Role Tabs */}
+          <div className="flex flex-wrap items-center justify-between border-b border-slate-200 pb-3 gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { id: 'All', label: 'All Staff Members', count: staffList.length },
+                ...STAFF_ROLES.map((role) => ({
+                  id: role,
+                  label: ROLE_META[role]?.label || role,
+                  count: staffList.filter((s) => s.staffRole === role).length,
+                })),
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setSelectedRole(tab.id)}
+                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
+                    selectedRole === tab.id
+                      ? 'bg-[#0FA87A] text-white shadow-xs'
+                      : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                      selectedRole === tab.id ? 'bg-white/25 text-white' : 'bg-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              ))}
             </div>
 
-            <div className="flex-1 space-y-3 overflow-y-auto p-6 md:p-8">
-              {loading ? (
-                <p className="text-body-sm text-on-surface-variant">Loading staff…</p>
-              ) : roster.length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-outline-variant py-16 text-center">
-                  <span className="material-symbols-outlined text-4xl text-on-surface-variant">
-                    {activeMeta.icon}
-                  </span>
-                  <p className="text-body-default text-on-surface-variant">
-                    {search
-                      ? 'No staff match this search.'
-                      : `No staff have been assigned the ${activeMeta.label} role yet.`}
-                  </p>
-                  {!search && (
-                    <button
-                      onClick={() => navigate(`/hospital/staff/add?role=${selectedRole}`)}
-                      className="mt-1 rounded-xl bg-primary px-5 py-2.5 text-body-sm font-semibold text-on-primary hover:bg-primary-hover"
-                    >
-                      Add {activeMeta.label}
-                    </button>
-                  )}
-                </div>
-              ) : (
-                roster.map((s) => (
-                  <div
-                    key={s._id}
-                    onClick={() => navigate(`/hospital/staff/${s._id}`)}
-                    className="flex cursor-pointer flex-col gap-4 rounded-2xl bg-surface p-5 transition-colors hover:bg-surface-container-low sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/15 text-body-sm font-semibold text-primary">
-                        {initials(s.user?.name)}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-body-default font-semibold text-on-surface">{s.user?.name}</p>
-                        <p className="truncate text-body-sm text-on-surface-variant">{s.user?.email}</p>
-                        {s.user?.phone && (
-                          <p className="text-caption-label text-on-surface-variant">{s.user.phone}</p>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-2 sm:justify-end sm:pl-4">
-                      {s.permissions?.length ? (
-                        s.permissions.map((p) => (
-                          <span
-                            key={p}
-                            className="rounded-full bg-surface-container-high px-2.5 py-1 text-[11px] font-medium text-on-surface-variant"
-                          >
-                            {PERMISSIONS.find((perm) => perm.value === p)?.label || p}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-caption-label text-on-surface-variant">No permissions granted</span>
-                      )}
-                    </div>
-                  </div>
-                ))
+            <div className="text-xs text-slate-400 font-medium">
+              Showing <span className="font-bold text-slate-700">{filteredStaff.length}</span> staff members
+            </div>
+          </div>
+
+          {/* Search & Status Filters */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            
+            {/* Search Input */}
+            <div className="relative w-full sm:w-96">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search by name, email, or phone..."
+                className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 focus:border-[#0FA87A] focus:bg-white focus:outline-none transition"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  ×
+                </button>
               )}
+            </div>
+
+            {/* Account Status Dropdown */}
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-semibold focus:border-[#0FA87A] focus:outline-none"
+              >
+                <option value="All">All Account Statuses</option>
+                <option value="active">🟢 Active</option>
+                <option value="restricted">🟡 Restricted</option>
+                <option value="blocked">⚪ Blocked</option>
+              </select>
+            </div>
+
+          </div>
+
+        </div>
+
+        {/* ── 5. Staff Directory Table ── */}
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50/80 font-bold text-slate-700 border-b border-slate-200">
+                <tr>
+                  <th className="py-3 px-4">Employee & Role</th>
+                  <th className="py-3 px-4">Contact Info</th>
+                  <th className="py-3 px-4">Joined</th>
+                  <th className="py-3 px-4 text-center">Privileges</th>
+                  <th className="py-3 px-4 text-center">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700">
+                {loading ? (
+                  <tr><td colSpan="6"><TableSkeleton rows={5} cols={6} /></td></tr>
+                ) : loadError ? (
+                  <tr>
+                    <td colSpan="6">
+                      <EmptyState
+                        icon={Users}
+                        tone="error"
+                        title="Unable to load staff"
+                        description={loadError}
+                        action={<button onClick={load} className="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Retry</button>}
+                      />
+                    </td>
+                  </tr>
+                ) : filteredStaff.length === 0 ? (
+                  <tr>
+                    <td colSpan="6">
+                      <EmptyState
+                        icon={Users}
+                        title={staffList.length === 0 ? 'No staff members yet' : 'No staff members found'}
+                        description={staffList.length === 0 ? 'Staff you add to your organization will appear here.' : 'Try a different search or filter.'}
+                        action={staffList.length > 0 ? (
+                          <button
+                            onClick={() => { setSearchQuery(''); setSelectedRole('All'); setStatusFilter('All'); }}
+                            className="text-xs font-semibold text-emerald-600 hover:text-emerald-800"
+                          >
+                            Reset all filters
+                          </button>
+                        ) : undefined}
+                      />
+                    </td>
+                  </tr>
+                ) : (
+                  filteredStaff.map((s) => {
+                    const user = s.user || {};
+                    const isActive = user.accountStatus === 'active';
+                    const meta = ROLE_META[s.staffRole] || { label: s.staffRole };
+
+                    return (
+                      <tr
+                        key={s._id}
+                        onClick={() => {
+                          setSelectedStaff(s);
+                          setDetailDrawerOpen(true);
+                        }}
+                        className="hover:bg-slate-50/80 transition cursor-pointer group"
+                      >
+                        {/* Employee Name & Role */}
+                        <td className="py-3.5 px-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-extrabold text-xs shrink-0 shadow-xs bg-[#0FA87A]">
+                              {(user.name || '?').split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()}
+                            </div>
+                            <div>
+                              <div className="font-bold text-slate-900 group-hover:text-[#0FA87A] transition">
+                                {user.name}
+                              </div>
+                              <div className="text-[11px] text-slate-500 font-mono">
+                                {meta.label}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Contact */}
+                        <td className="py-3.5 px-4 font-mono text-[11px] text-slate-600">
+                          <div>{user.email}</div>
+                          <div className="text-slate-400">{user.phone}</div>
+                        </td>
+
+                        {/* Joined */}
+                        <td className="py-3.5 px-4 text-slate-700">
+                          {s.createdAt ? new Date(s.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}
+                        </td>
+
+                        {/* Permissions chip */}
+                        <td className="py-3.5 px-4 text-center">
+                          <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200">
+                            <Key className="h-3 w-3" />
+                            {s.permissions?.length || 0} Perms
+                          </span>
+                        </td>
+
+                        {/* Status Badge */}
+                        <td className="py-3.5 px-4 text-center">
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
+                              isActive
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-slate-100 text-slate-600 border-slate-200'
+                            }`}
+                          >
+                            <span className={`h-1.5 w-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                            {user.accountStatus || 'unknown'}
+                          </span>
+                        </td>
+
+                        {/* Row Actions */}
+                        <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              onClick={() => {
+                                setSelectedStaff(s);
+                                setDetailDrawerOpen(true);
+                              }}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+                              title="View Staff Profile"
+                            >
+                              <Eye className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => {
+                                setSelectedStaff(s);
+                                setDetailDrawerOpen(true);
+                              }}
+                              className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition"
+                              title="View Privileges"
+                            >
+                              View
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Table Footer */}
+          <div className="flex flex-col sm:flex-row items-center justify-between p-4 bg-slate-50 border-t border-slate-200 text-xs text-slate-600 gap-3">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-slate-700">Roster:</span>
+              <span className="text-emerald-700 font-bold">
+                {activeCount} Active
+              </span>
+              <span>•</span>
+              <span className="text-slate-500">
+                {staffList.length - activeCount} Inactive
+              </span>
+            </div>
+            <div className="text-slate-400 text-[11px]">
+              RBAC Role-Based Access Control Verified by Hospital IT Security
             </div>
           </div>
         </div>
+
       </div>
+
+      {/* ── Modals & Drawers ── */}
+      <StaffDetailDrawer
+        staff={selectedStaff}
+        isOpen={detailDrawerOpen}
+        onClose={() => setDetailDrawerOpen(false)}
+      />
+
+      <AddStaffQuickModal
+        isOpen={addStaffOpen}
+        onClose={() => setAddStaffOpen(false)}
+        onStaffAdded={handleStaffAdded}
+      />
+
     </HospitalLayout>
   );
 }

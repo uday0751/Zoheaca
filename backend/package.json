@@ -7,19 +7,42 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
-    "seed": "node src/seed.js",
-    "seed:demo": "node src/seedDemo.js"
+    "seed": "node prisma/seed.js",
+    "seed:mongo": "node src/seed.js",
+    "seed:demo": "node src/seedDemo.js",
+    "seed:providers": "node prisma/seedProviders.js",
+    "db:start": "node scripts/start-db.js",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:generate": "prisma generate",
+    "prisma:studio": "prisma studio",
+    "prisma:seed": "node prisma/seed.js"
+  },
+  "prisma": {
+    "seed": "node prisma/seed.js"
   },
   "dependencies": {
+    "@prisma/client": "6.19.3",
     "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
+    "express-rate-limit": "^8.7.0",
+    "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.5.0",
-    "multer": "^2.2.0"
+    "multer": "^2.2.0",
+    "prisma": "6.19.3"
   },
   "devDependencies": {
+    "embedded-postgres": "^18.4.0-beta.17",
+    "mongodb-memory-server": "^11.2.0",
     "nodemon": "^3.1.4"
+  },
+  "allowScripts": {
+    "prisma@6.19.3": true,
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "@embedded-postgres/darwin-arm64@18.4.0-beta.17": true
   }
 }

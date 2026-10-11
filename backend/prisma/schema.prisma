@@ -1,0 +1,1889 @@
+// Zoheaca — PostgreSQL schema (Phase 2)
+//
+// This schema is being introduced ALONGSIDE the existing MongoDB/Mongoose
+// backend (backend/src/models/*.js), which remains the live source of truth
+// for the running API until each domain is ported controller-by-controller
+// in later phases. Nothing here is wired into the Express app yet.
+//
+// Tables map 1:1 onto the existing Mongoose models wherever an equivalent
+// exists (User, DoctorProfile, HospitalProfile, PatientProfile,
+// StaffProfile, Appointment, Notification, ActivityLog, AdminAuditLog,
+// SecurityEvent) plus the RBAC/domain tables required by later phases
+// (OTP, refresh tokens, medical documents, lab tests, messaging, WhatsApp,
+// payments) — those have no Mongo equivalent yet and start empty.
+
+generator client {
+  provider   = "prisma-client-js"
+  // "binary" runs the query engine as a subprocess instead of dlopen-ing a
+  // native addon into the Node process. Needed on macOS setups where a
+  // hardened-runtime Node binary blocks loading a differently-signed
+  // library (Gatekeeper "different Team IDs" error) — subprocess execution
+  // isn't subject to that restriction. Slightly slower per-query than the
+  // default "library" engine, but universally compatible; safe to drop
+  // once every dev/deploy target is confirmed not to hit that restriction.
+  engineType = "binary"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Identity & RBAC
+// ---------------------------------------------------------------------------
+
+enum Role {
+  patient
+  doctor
+  admin
+  hospital
+  staff
+}
+
+enum AccountStatus {
+  active
+  restricted
+  blocked
+}
+
+enum AccessRestriction {
+  appointment_booking
+  appointment_management
+  profile_management
+  user_management
+  billing
+  medical_records
+}
+
+enum RiskLevel {
+  low
+  medium
+  high
+  critical
+}
+
+model User {
+  id                 String              @id @default(uuid())
+  name               String
+  email              String              @unique
+  passwordHash       String              @map("password_hash")
+  phone              String?
+  role               Role
+  accountStatus      AccountStatus       @default(active) @map("account_status")
+  accessRestrictions AccessRestriction[] @map("access_restrictions")
+  moderationReason   String              @default("") @map("moderation_reason")
+  riskScore          Int                 @default(0) @map("risk_score")
+  riskLevel          RiskLevel           @default(low) @map("risk_level")
+  locationCity       String?             @map("location_city")
+  locationState      String?             @map("location_state")
+  locationCountry    String?             @map("location_country")
+  locationRegion     String?             @map("location_region")
+  lastLoginAt        DateTime?           @map("last_login_at")
+  loginCount         Int                 @default(0) @map("login_count")
+  emailVerifiedAt    DateTime?           @map("email_verified_at")
+  phoneVerifiedAt    DateTime?           @map("phone_verified_at")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+
+  patientProfile            PatientProfile?
+  doctorProfile             DoctorProfile?
+  ownedOrganizations        Organization[]             @relation("OrganizationOwner")
+  organizationMemberships   OrganizationMember[]
+  doctorOrganizations       DoctorOrganization[]       @relation("DoctorOrgDoctor")
+  doctorAvailability        DoctorAvailability[]
+  appointmentsAsPatient     Appointment[]              @relation("AppointmentPatient")
+  appointmentsAsDoctor      Appointment[]              @relation("AppointmentDoctor")
+  appointmentsAsRequestedDr Appointment[]              @relation("AppointmentRequestedDoctor")
+  appointmentStatusChanges  AppointmentStatusHistory[]
+  uploadedDocuments         MedicalDocument[]          @relation("DocumentUploadedBy")
+  patientDocuments          MedicalDocument[]          @relation("DocumentPatient")
+  documentGrantsReceived    DocumentAccessGrant[]      @relation("DocumentGrantRecipient")
+  documentGrantsIssued      DocumentAccessGrant[]      @relation("DocumentGrantIssuer")
+  documentAccessLogs        DocumentAccessLog[]
+  labBookings               LabBooking[]
+  notificationsReceived     Notification[]             @relation("NotificationRecipient")
+  notificationsActed        Notification[]             @relation("NotificationActor")
+  notificationPreferences   NotificationPreference[]
+  conversationsCreated      Conversation[]
+  conversationParticipation ConversationParticipant[]
+  messagesSent              Message[]
+  whatsappContact           WhatsAppContact?
+  whatsappMessagesInitiated WhatsAppMessageMap[]
+  payments                  Payment[]
+  paymentsRefunded          Payment[]                  @relation("PaymentRefundedBy")
+  activityLogEntries        ActivityLog[]              @relation("ActivityActor")
+  adminAuditLogEntries      AdminAuditLog[]            @relation("AuditAdmin")
+  securityEvents            SecurityEvent[]            @relation("SecurityEventUser")
+  securityEventsReviewed    SecurityEvent[]            @relation("SecurityEventReviewer")
+  otpCodes                  OtpCode[]
+  refreshTokens             RefreshToken[]
+  passwordResetTokens       PasswordResetToken[]
+  userPermissions           UserPermission[]           @relation("UserPermissionGrantee")
+  permissionsGranted        UserPermission[]           @relation("UserPermissionGrantor")
+  doctorsVerified           DoctorProfile[]            @relation("DoctorVerifiedBy")
+  organizationsVerified     Organization[]             @relation("OrganizationVerifiedBy")
+
+  supportTicketsRequested SupportTicket[]      @relation("SupportTicketRequester")
+  supportTicketsAssigned  SupportTicket[]      @relation("SupportTicketAssignee")
+  supportTicketReplies    SupportTicketReply[]
+  reviewsWritten          Review[]             @relation("ReviewPatient")
+  reviewsReceived         Review[]             @relation("ReviewDoctor")
+  reviewsModerated        Review[]             @relation("ReviewModerator")
+
+  admissionsAsPatient    Admission[]              @relation("AdmissionPatient")
+  admissionsAsDoctor     Admission[]              @relation("AdmissionDoctor")
+  admissionsAdmitted     Admission[]              @relation("AdmissionAdmittedBy")
+  admissionStatusChanges AdmissionStatusHistory[]
+  receptionAsPatient     ReceptionQueueEntry[]    @relation("ReceptionPatient")
+  receptionCheckedIn     ReceptionQueueEntry[]    @relation("ReceptionCheckedInBy")
+
+  familyRelationsAsPrimary FamilyRelationship[]   @relation("FamilyRelationPrimary")
+  familyRelationsAsRelated FamilyRelationship[]   @relation("FamilyRelationRelated")
+  familyRelationsRequested FamilyRelationship[]   @relation("FamilyRelationRequester")
+  healthPackageBookings    HealthPackageBooking[]
+  systemSettingsUpdated    SystemSetting[]
+  featureFlagsUpdated      FeatureFlag[]
+  contentItemsAuthored     ContentItem[]
+
+  @@index([role, accountStatus, createdAt])
+  @@index([locationCountry, locationCity])
+  @@map("users")
+}
+
+enum PermissionKey {
+  assign_doctor
+  accept_appointment
+  reject_appointment
+  block_appointment
+  manage_staff
+  manage_doctors
+}
+
+// Canonical catalog of grantable permissions (currently the staff
+// permission set from StaffProfile.permissions). RolePermission below
+// captures default grants per role; UserPermission captures per-user
+// overrides/grants, replacing the flat StaffProfile.permissions[] array.
+model Permission {
+  id          String        @id @default(uuid())
+  key         PermissionKey @unique
+  description String        @default("")
+
+  rolePermissions RolePermission[]
+  userPermissions UserPermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  id           String     @id @default(uuid())
+  role         Role
+  permissionId String     @map("permission_id")
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([role, permissionId])
+  @@map("role_permissions")
+}
+
+model UserPermission {
+  id           String     @id @default(uuid())
+  userId       String     @map("user_id")
+  user         User       @relation("UserPermissionGrantee", fields: [userId], references: [id], onDelete: Cascade)
+  permissionId String     @map("permission_id")
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  grantedById  String?    @map("granted_by")
+  grantedBy    User?      @relation("UserPermissionGrantor", fields: [grantedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  @@unique([userId, permissionId])
+  @@map("user_permissions")
+}
+
+enum OtpPurpose {
+  login
+  register
+  reset_password
+  verify_phone
+  verify_email
+}
+
+enum OtpChannel {
+  email
+  sms
+  whatsapp
+}
+
+model OtpCode {
+  id           String     @id @default(uuid())
+  userId       String?    @map("user_id")
+  user         User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  destination  String
+  channel      OtpChannel
+  codeHash     String     @map("code_hash")
+  purpose      OtpPurpose
+  expiresAt    DateTime   @map("expires_at")
+  consumedAt   DateTime?  @map("consumed_at")
+  attemptCount Int        @default(0) @map("attempt_count")
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  @@index([destination, purpose])
+  @@map("otp_codes")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  userAgent String?   @map("user_agent")
+  ip        String?
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@map("password_reset_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// Organizations (tenant root — replaces HospitalProfile)
+// ---------------------------------------------------------------------------
+
+enum OrganizationType {
+  hospital
+  clinic
+}
+
+model Organization {
+  id                 String           @id @default(uuid())
+  type               OrganizationType
+  name               String
+  address            String
+  city               String?
+  state              String?
+  country            String?
+  lat                Float?
+  lng                Float?
+  departments        String[]         @default([])
+  bedCapacity        Int              @default(0) @map("bed_capacity")
+  registrationNumber String?          @map("registration_number")
+  verified           Boolean          @default(false)
+  verifiedAt         DateTime?        @map("verified_at")
+  verifiedById       String?          @map("verified_by")
+  verifiedBy         User?            @relation("OrganizationVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
+  ownerId            String           @unique @map("owner_id")
+  owner              User             @relation("OrganizationOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt          DateTime         @default(now()) @map("created_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+
+  members            OrganizationMember[]
+  doctorAffiliations DoctorOrganization[]
+  doctorAvailability DoctorAvailability[]
+  appointmentSlots   AppointmentSlot[]
+  appointments       Appointment[]
+  invoices           Invoice[]
+  labTestCatalog     LabTestCatalog[]
+  labBookings        LabBooking[]
+  conversations      Conversation[]
+  activityLogs       ActivityLog[]
+  medicalDocuments   MedicalDocument[]
+  payments           Payment[]
+  whatsappContacts   WhatsAppContact[]
+  whatsappMessages   WhatsAppMessageMap[]
+  supportTickets     SupportTicket[]
+  reviews            Review[]
+  branches           OrganizationBranch[]
+  // Named distinctly from the legacy `departments` free-text array above
+  // (confirmed unused by any controller) to avoid a field-name collision —
+  // this is the real, relational replacement for it.
+  departmentRecords  Department[]
+  wards              Ward[]
+  admissions         Admission[]
+  receptionQueue     ReceptionQueueEntry[]
+  healthPackages     HealthPackage[]
+
+  @@index([type, verified])
+  @@map("organizations")
+}
+
+enum StaffRole {
+  receptionist
+  coordinator
+  manager
+  nurse
+}
+
+// Staff/manager membership of an organization. A hospital-role User is the
+// owner (implicit full permission set, see resolveHospitalActor in
+// hospitalController.js); a staff-role User's grants come from
+// UserPermission rows scoped to this membership's organization.
+model OrganizationMember {
+  id             String              @id @default(uuid())
+  organizationId String              @map("organization_id")
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String              @unique @map("user_id")
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  staffRole      StaffRole           @map("staff_role")
+  branchId       String?             @map("branch_id")
+  branch         OrganizationBranch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  @@index([organizationId])
+  @@map("organization_members")
+}
+
+// ---------------------------------------------------------------------------
+// Doctor / Patient profiles
+// ---------------------------------------------------------------------------
+
+model DoctorProfile {
+  userId             String    @id @map("user_id")
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  specialty          String
+  experienceYears    Int       @default(0) @map("experience_years")
+  bio                String    @default("")
+  licenseNumber      String?   @map("license_number")
+  licenseDocumentUrl String?   @map("license_document_url")
+  verified           Boolean   @default(false)
+  verifiedAt         DateTime? @map("verified_at")
+  verifiedById       String?   @map("verified_by")
+  verifiedBy         User?     @relation("DoctorVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
+  avgRating          Float     @default(0) @map("avg_rating")
+  ratingCount        Int       @default(0) @map("rating_count")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  @@map("doctor_profiles")
+}
+
+enum DoctorOrgStatus {
+  active
+  away
+  inactive
+}
+
+// Many-to-many doctor <-> organization affiliation — replaces the single
+// DoctorProfile.hospital ref, so a doctor can eventually work across
+// multiple hospitals/clinics.
+model DoctorOrganization {
+  id              String              @id @default(uuid())
+  doctorId        String              @map("doctor_id")
+  doctor          User                @relation("DoctorOrgDoctor", fields: [doctorId], references: [id], onDelete: Cascade)
+  organizationId  String              @map("organization_id")
+  organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  clinicName      String              @map("clinic_name")
+  clinicAddress   String              @map("clinic_address")
+  // Nullable, defaulting to "no specific branch" so a single-location org
+  // (every installation today) keeps working unchanged — only orgs that
+  // actually create branches need to set these.
+  branchId        String?             @map("branch_id")
+  branch          OrganizationBranch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  departmentId    String?             @map("department_id")
+  department      Department?         @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  consultationFee Decimal             @map("consultation_fee") @db.Decimal(10, 2)
+  // The doctor's share of a paid invoice tied to this affiliation, as a
+  // percentage. Defaults to 100 (doctor keeps the full amount) since no
+  // revenue-split policy exists in the product today — this is an explicit,
+  // documented default, not a guessed number. An org can later be given a
+  // real settings UI to adjust it per-doctor.
+  commissionPct   Decimal             @default(100) @map("commission_pct") @db.Decimal(5, 2)
+  status          DoctorOrgStatus     @default(active)
+  isPrimary       Boolean             @default(true) @map("is_primary")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+
+  @@unique([doctorId, organizationId])
+  @@index([organizationId, status])
+  @@map("doctor_organizations")
+}
+
+enum WeekDay {
+  mon
+  tue
+  wed
+  thu
+  fri
+  sat
+  sun
+}
+
+// Normalized replacement for DoctorProfile.workingHours[].
+model DoctorAvailability {
+  id                  String       @id @default(uuid())
+  doctorId            String       @map("doctor_id")
+  doctor              User         @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  organizationId      String       @map("organization_id")
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  dayOfWeek           WeekDay      @map("day_of_week")
+  startTime           String       @map("start_time")
+  endTime             String       @map("end_time")
+  slotDurationMinutes Int          @default(30) @map("slot_duration_minutes")
+  isActive            Boolean      @default(true) @map("is_active")
+  createdAt           DateTime     @default(now()) @map("created_at")
+
+  @@index([doctorId, organizationId])
+  @@map("doctor_availability")
+}
+
+enum SlotStatus {
+  open
+  held
+  booked
+  blocked
+}
+
+// Not yet populated by any controller — introduced now so Phase 5 can add
+// a UNIQUE(doctor_id, slot_start) booking path with real double-booking
+// protection, which today's free-text date/timeSlot strings cannot provide.
+model AppointmentSlot {
+  id             String        @id @default(uuid())
+  doctorId       String        @map("doctor_id")
+  organizationId String        @map("organization_id")
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  slotStart      DateTime      @map("slot_start")
+  slotEnd        DateTime      @map("slot_end")
+  status         SlotStatus    @default(open)
+  // One-to-many, not one-to-one: a slot's history can include a rejected
+  // or cancelled appointment before a later booking legitimately reuses
+  // it. See the note on Appointment.slotId.
+  appointments   Appointment[]
+
+  @@unique([doctorId, slotStart])
+  @@map("appointment_slots")
+}
+
+enum Gender {
+  male
+  female
+  other
+}
+
+model PatientProfile {
+  userId                String    @id @map("user_id")
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dob                   DateTime?
+  gender                Gender?
+  bloodGroup            String?   @map("blood_group")
+  address               String    @default("")
+  emergencyContactName  String?   @map("emergency_contact_name")
+  emergencyContactPhone String?   @map("emergency_contact_phone")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  @@map("patient_profiles")
+}
+
+// ---------------------------------------------------------------------------
+// Appointments
+// ---------------------------------------------------------------------------
+
+enum AppointmentType {
+  clinic
+  video
+  home_visit
+}
+
+enum AppointmentStatus {
+  pending
+  assigned
+  confirmed
+  rejected
+  blocked
+  completed
+  cancelled
+  no_show
+}
+
+model Appointment {
+  id                String              @id @default(uuid())
+  patientId         String              @map("patient_id")
+  patient           User                @relation("AppointmentPatient", fields: [patientId], references: [id], onDelete: Restrict)
+  organizationId    String              @map("organization_id")
+  organization      Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  branchId          String?             @map("branch_id")
+  branch            OrganizationBranch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  requestedDoctorId String?             @map("requested_doctor_id")
+  requestedDoctor   User?               @relation("AppointmentRequestedDoctor", fields: [requestedDoctorId], references: [id], onDelete: SetNull)
+  doctorId          String?             @map("doctor_id")
+  doctor            User?               @relation("AppointmentDoctor", fields: [doctorId], references: [id], onDelete: SetNull)
+  // Deliberately NOT @unique: a slot's lifecycle can include a rejected or
+  // cancelled appointment before a later one legitimately reuses it once
+  // it's back to 'open'. What must never repeat is an *active* booking —
+  // enforced by the partial unique index added in the
+  // phase5_active_slot_uniqueness migration (slot_id unique WHERE status
+  // IN pending/assigned/confirmed), not by a blanket column constraint.
+  slotId            String?             @map("slot_id")
+  slot              AppointmentSlot?    @relation(fields: [slotId], references: [id], onDelete: SetNull)
+  date              String
+  timeSlot          String              @map("time_slot")
+  type              AppointmentType     @default(clinic)
+  status            AppointmentStatus   @default(pending)
+  notes             String              @default("")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+
+  statusHistory    AppointmentStatusHistory[]
+  consultation     Consultation?
+  invoice          Invoice?
+  documents        MedicalDocument[]
+  review           Review?
+  receptionEntries ReceptionQueueEntry[]
+
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, patientId])
+  @@index([slotId])
+  @@map("appointments")
+}
+
+model AppointmentStatusHistory {
+  id            String             @id @default(uuid())
+  appointmentId String             @map("appointment_id")
+  appointment   Appointment        @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  fromStatus    AppointmentStatus? @map("from_status")
+  toStatus      AppointmentStatus  @map("to_status")
+  changedById   String?            @map("changed_by")
+  changedBy     User?              @relation(fields: [changedById], references: [id], onDelete: SetNull)
+  reason        String             @default("")
+  createdAt     DateTime           @default(now()) @map("created_at")
+
+  @@index([appointmentId, createdAt])
+  @@map("appointment_status_history")
+}
+
+model Consultation {
+  appointmentId String      @id @map("appointment_id")
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  diagnosis     String      @default("")
+  precautions   String      @default("")
+  summary       String      @default("")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  prescriptions Prescription[]
+
+  @@map("consultations")
+}
+
+model Prescription {
+  id             String       @id @default(uuid())
+  consultationId String       @map("consultation_id")
+  consultation   Consultation @relation(fields: [consultationId], references: [appointmentId], onDelete: Cascade)
+  medicineName   String       @map("medicine_name")
+  dosage         String       @default("")
+  frequency      String       @default("")
+  duration       String       @default("")
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  @@map("prescriptions")
+}
+
+enum InvoiceStatus {
+  pending
+  paid
+  overdue
+  cancelled
+}
+
+model Invoice {
+  id             String        @id @default(uuid())
+  appointmentId  String        @unique @map("appointment_id")
+  appointment    Appointment   @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  organizationId String        @map("organization_id")
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  status         InvoiceStatus @default(pending)
+  totalAmount    Decimal       @default(0) @map("total_amount") @db.Decimal(10, 2)
+  currency       String        @default("INR")
+  issuedDate     DateTime      @default(now()) @map("issued_date")
+  dueDate        DateTime?     @map("due_date")
+  paidAt         DateTime?     @map("paid_at")
+  notes          String        @default("")
+
+  items    InvoiceItem[]
+  payments Payment[]
+
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id          String  @id @default(uuid())
+  invoiceId   String  @map("invoice_id")
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  description String  @default("")
+  amount      Decimal @default(0) @db.Decimal(10, 2)
+  quantity    Int     @default(1)
+
+  @@map("invoice_items")
+}
+
+// ---------------------------------------------------------------------------
+// Medical records / documents
+// ---------------------------------------------------------------------------
+
+enum DocumentType {
+  prescription
+  report
+  lab_result
+  scan
+  document
+  other
+}
+
+enum StorageProvider {
+  local
+  s3
+}
+
+model MedicalDocument {
+  id              String          @id @default(uuid())
+  patientId       String          @map("patient_id")
+  patient         User            @relation("DocumentPatient", fields: [patientId], references: [id], onDelete: Restrict)
+  uploadedById    String          @map("uploaded_by")
+  uploadedBy      User            @relation("DocumentUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  appointmentId   String?         @map("appointment_id")
+  appointment     Appointment?    @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  organizationId  String?         @map("organization_id")
+  organization    Organization?   @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  docType         DocumentType    @default(document) @map("doc_type")
+  fileUrl         String          @map("file_url")
+  fileMime        String          @default("") @map("file_mime")
+  fileSize        Int             @default(0) @map("file_size")
+  storageProvider StorageProvider @default(local) @map("storage_provider")
+  createdAt       DateTime        @default(now()) @map("created_at")
+
+  accessGrants DocumentAccessGrant[]
+  accessLogs   DocumentAccessLog[]
+
+  @@index([patientId, createdAt])
+  @@map("medical_documents")
+}
+
+enum DocumentAccessAction {
+  view
+  download
+}
+
+// Every read of a document's metadata or bytes is recorded here — who,
+// when, what action. Distinct from DocumentAccessGrant (who is ALLOWED to
+// see it): this is who actually DID, the audit trail Phase 6 requires for
+// sensitive medical-document access.
+model DocumentAccessLog {
+  id           String               @id @default(uuid())
+  documentId   String               @map("document_id")
+  document     MedicalDocument      @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  accessedById String               @map("accessed_by")
+  accessedBy   User                 @relation(fields: [accessedById], references: [id], onDelete: Restrict)
+  action       DocumentAccessAction
+  createdAt    DateTime             @default(now()) @map("created_at")
+
+  @@index([documentId, createdAt])
+  @@map("document_access_logs")
+}
+
+enum DocumentGrantScope {
+  view
+  download
+}
+
+// Explicit sharing model — "a doctor should only access records they're
+// authorized for" is enforced via a join here rather than implicit trust.
+model DocumentAccessGrant {
+  id          String             @id @default(uuid())
+  documentId  String             @map("document_id")
+  document    MedicalDocument    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  grantedToId String             @map("granted_to")
+  grantedTo   User               @relation("DocumentGrantRecipient", fields: [grantedToId], references: [id], onDelete: Cascade)
+  grantedById String             @map("granted_by")
+  grantedBy   User               @relation("DocumentGrantIssuer", fields: [grantedById], references: [id], onDelete: Restrict)
+  scope       DocumentGrantScope @default(view)
+  expiresAt   DateTime?          @map("expires_at")
+  createdAt   DateTime           @default(now()) @map("created_at")
+
+  @@unique([documentId, grantedToId])
+  @@map("document_access_grants")
+}
+
+// ---------------------------------------------------------------------------
+// Lab tests
+// ---------------------------------------------------------------------------
+
+model LabTestCatalog {
+  id                      String       @id @default(uuid())
+  organizationId          String       @map("organization_id")
+  organization            Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name                    String
+  category                String       @default("")
+  price                   Decimal      @db.Decimal(10, 2)
+  homeCollectionAvailable Boolean      @default(false) @map("home_collection_available")
+  turnaroundHours         Int?         @map("turnaround_hours")
+  createdAt               DateTime     @default(now()) @map("created_at")
+
+  bookings     LabBooking[]
+  packageItems HealthPackageItem[]
+
+  @@map("lab_test_catalog")
+}
+
+enum LabBookingMode {
+  home
+  in_lab
+}
+
+enum LabBookingStatus {
+  pending
+  scheduled
+  collected
+  completed
+  cancelled
+}
+
+model LabBooking {
+  id                String           @id @default(uuid())
+  patientId         String           @map("patient_id")
+  patient           User             @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  organizationId    String           @map("organization_id")
+  organization      Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  testId            String           @map("test_id")
+  test              LabTestCatalog   @relation(fields: [testId], references: [id], onDelete: Restrict)
+  mode              LabBookingMode
+  status            LabBookingStatus @default(pending)
+  scheduledAt       DateTime?        @map("scheduled_at")
+  collectorName     String?          @map("collector_name")
+  collectorPhone    String?          @map("collector_phone")
+  resultDocumentId  String?          @map("result_document_id")
+  // Free-text overall summary (e.g. "All parameters within normal range")
+  // plus the moment results actually became available — distinct from
+  // status='completed', which just means sample processing finished.
+  resultSummary     String?          @map("result_summary")
+  resultAvailableAt DateTime?        @map("result_available_at")
+  createdAt         DateTime         @default(now()) @map("created_at")
+
+  resultItems LabResultItem[]
+
+  @@map("lab_bookings")
+}
+
+// Structured per-parameter findings (e.g. "Hemoglobin", "13.5", "g/dL",
+// "13.0-17.0", "") — one row per measured value on a completed booking.
+// Kept separate from LabBooking so a panel test (e.g. CBC) can carry many
+// rows without denormalizing them onto the booking itself.
+model LabResultItem {
+  id             String     @id @default(uuid())
+  bookingId      String     @map("booking_id")
+  booking        LabBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  parameterName  String     @map("parameter_name")
+  value          String
+  unit           String     @default("")
+  referenceRange String     @default("") @map("reference_range")
+  // "high" | "low" | "critical" | "" (within range) — free text rather than
+  // an enum since flag vocabulary varies by lab/parameter type.
+  flag           String     @default("")
+  createdAt      DateTime   @default(now()) @map("created_at")
+
+  @@index([bookingId])
+  @@map("lab_result_items")
+}
+
+// ---------------------------------------------------------------------------
+// Notifications (unified service — direct port of Notification.js)
+// ---------------------------------------------------------------------------
+
+enum NotificationCategory {
+  appointment
+  medical
+  billing
+  account
+  system
+  message
+}
+
+enum NotificationPriority {
+  low
+  normal
+  high
+  urgent
+}
+
+model Notification {
+  id          String               @id @default(uuid())
+  recipientId String               @map("recipient_id")
+  recipient   User                 @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actorId     String?              @map("actor_id")
+  actor       User?                @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  type        String
+  category    NotificationCategory @default(system)
+  priority    NotificationPriority @default(normal)
+  title       String
+  message     String
+  details     Json                 @default("{}")
+  entityType  String               @default("") @map("entity_type")
+  entityId    String?              @map("entity_id")
+  actionUrl   String               @default("") @map("action_url")
+  readAt      DateTime?            @map("read_at")
+  createdAt   DateTime             @default(now()) @map("created_at")
+
+  deliveries NotificationDelivery[]
+
+  @@index([recipientId, createdAt])
+  @@index([recipientId, readAt, createdAt])
+  @@map("notifications")
+}
+
+enum NotificationChannel {
+  in_app
+  email
+  sms
+  whatsapp
+}
+
+enum DeliveryStatus {
+  queued
+  sent
+  delivered
+  read
+  failed
+}
+
+// What makes the notification service a real "unified" service instead of
+// hard-coded per-controller sends — one row per channel attempt.
+model NotificationDelivery {
+  id                String              @id @default(uuid())
+  notificationId    String              @map("notification_id")
+  notification      Notification        @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  channel           NotificationChannel
+  provider          String?
+  providerMessageId String?             @map("provider_message_id")
+  status            DeliveryStatus      @default(queued)
+  errorMessage      String?             @map("error_message")
+  sentAt            DateTime?           @map("sent_at")
+  deliveredAt       DateTime?           @map("delivered_at")
+  readAt            DateTime?           @map("read_at")
+  createdAt         DateTime            @default(now()) @map("created_at")
+
+  @@map("notification_deliveries")
+}
+
+// Per-user, per-category, per-channel opt-in/out. Absence of a row means
+// "use the default for that channel" (in_app defaults on; email/sms/
+// whatsapp default off until a real provider exists) — see
+// resolveEnabledChannels in the NotificationService.
+model NotificationPreference {
+  id       String               @id @default(uuid())
+  userId   String               @map("user_id")
+  user     User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category NotificationCategory
+  channel  NotificationChannel
+  enabled  Boolean              @default(true)
+
+  @@unique([userId, category, channel])
+  @@map("notification_preferences")
+}
+
+// ---------------------------------------------------------------------------
+// Internal messaging (kept separate from WhatsApp delivery)
+// ---------------------------------------------------------------------------
+
+model Conversation {
+  id             String        @id @default(uuid())
+  organizationId String?       @map("organization_id")
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  subject        String        @default("")
+  createdById    String        @map("created_by")
+  createdBy      User          @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  participants ConversationParticipant[]
+  messages     Message[]
+
+  @@map("conversations")
+}
+
+model ConversationParticipant {
+  id             String       @id @default(uuid())
+  conversationId String       @map("conversation_id")
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String       @map("user_id")
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roleInThread   String       @default("") @map("role_in_thread")
+  joinedAt       DateTime     @default(now()) @map("joined_at")
+
+  @@unique([conversationId, userId])
+  @@map("conversation_participants")
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String       @map("conversation_id")
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String       @map("sender_id")
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Restrict)
+  body           String
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  deliveryStatuses MessageDeliveryStatus[]
+  whatsappMapping  WhatsAppMessageMap?
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+model MessageDeliveryStatus {
+  id                String              @id @default(uuid())
+  messageId         String              @map("message_id")
+  message           Message             @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  channel           NotificationChannel
+  recipientId       String              @map("recipient_id")
+  status            DeliveryStatus      @default(queued)
+  providerMessageId String?             @map("provider_message_id")
+  readAt            DateTime?           @map("read_at")
+  createdAt         DateTime            @default(now()) @map("created_at")
+
+  @@unique([messageId, recipientId])
+  @@map("message_delivery_status")
+}
+
+// ---------------------------------------------------------------------------
+// WhatsApp (provider-abstracted: Meta Cloud API / Twilio)
+// ---------------------------------------------------------------------------
+
+enum OptInStatus {
+  opted_in
+  opted_out
+  pending
+}
+
+// Scoped to an organization — "which managers/staff may message this
+// contact" is answered by "who is affiliated with this org", the same
+// isOrgAffiliated check Phase 8 uses for internal messaging. userId is
+// nullable because a contact (e.g. a patient reachable on WhatsApp) may
+// exist before or without ever becoming a full Zoheaca account.
+model WhatsAppContact {
+  id                String        @id @default(uuid())
+  organizationId    String?       @map("organization_id")
+  organization      Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  userId            String?       @unique @map("user_id")
+  user              User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  displayName       String        @default("") @map("display_name")
+  phoneE164         String        @unique @map("phone_e164")
+  optInStatus       OptInStatus   @default(pending) @map("opt_in_status")
+  optedInAt         DateTime?     @map("opted_in_at")
+  lastInteractionAt DateTime?     @map("last_interaction_at")
+  createdAt         DateTime      @default(now()) @map("created_at")
+
+  messages WhatsAppMessageMap[]
+
+  @@index([organizationId])
+  @@map("whatsapp_contacts")
+}
+
+enum WhatsAppProviderName {
+  meta
+  twilio
+}
+
+enum WhatsAppDirection {
+  inbound
+  outbound
+}
+
+// Pre-approved template catalog. WhatsApp Business rules require a
+// business-initiated message sent outside the contact's 24-hour
+// customer-service window to use one of these — never free text.
+model WhatsAppTemplate {
+  id          String               @id @default(uuid())
+  name        String               @unique
+  provider    WhatsAppProviderName
+  language    String               @default("en")
+  bodyPreview String               @default("") @map("body_preview")
+  isApproved  Boolean              @default(true) @map("is_approved")
+  createdAt   DateTime             @default(now()) @map("created_at")
+
+  @@map("whatsapp_templates")
+}
+
+model WhatsAppMessageMap {
+  id                String               @id @default(uuid())
+  contactId         String               @map("contact_id")
+  contact           WhatsAppContact      @relation(fields: [contactId], references: [id], onDelete: Restrict)
+  organizationId    String?              @map("organization_id")
+  organization      Organization?        @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  // Who inside Zoheaca triggered an outbound send — null for inbound
+  // messages, which have no internal initiator.
+  initiatedById     String?              @map("initiated_by")
+  initiatedBy       User?                @relation(fields: [initiatedById], references: [id], onDelete: SetNull)
+  internalMessageId String?              @unique @map("internal_message_id")
+  internalMessage   Message?             @relation(fields: [internalMessageId], references: [id], onDelete: SetNull)
+  provider          WhatsAppProviderName
+  // Null until the provider actually accepts the send (or forever, if it
+  // never reaches the provider at all — e.g. unconfigured, window-blocked).
+  providerMessageId String?              @map("provider_message_id")
+  // Caller-supplied idempotency key: a retried send with the same key
+  // returns the original result instead of dispatching twice.
+  clientRequestId   String?              @unique @map("client_request_id")
+  direction         WhatsAppDirection
+  sender            String
+  recipient         String
+  templateName      String?              @map("template_name")
+  body              String?
+  status            DeliveryStatus       @default(queued)
+  errorCode         String?              @map("error_code")
+  errorMessage      String?              @map("error_message")
+  rawPayload        Json                 @default("{}") @map("raw_payload")
+  createdAt         DateTime             @default(now()) @map("created_at")
+  updatedAt         DateTime             @updatedAt @map("updated_at")
+
+  @@unique([provider, providerMessageId])
+  @@index([contactId, createdAt])
+  @@index([organizationId, createdAt])
+  @@map("whatsapp_message_map")
+}
+
+// Idempotency store shared by both webhook consumers (WhatsApp + payments
+// use their own dedup_key namespace via the `provider` field).
+model WebhookEvent {
+  id          String    @id @default(uuid())
+  provider    String
+  eventType   String    @map("event_type")
+  payload     Json
+  dedupKey    String    @unique @map("dedup_key")
+  processedAt DateTime? @map("processed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@map("webhook_events")
+}
+
+// ---------------------------------------------------------------------------
+// Payments
+// ---------------------------------------------------------------------------
+
+// created -> pending (Razorpay "authorized", awaiting capture) -> paid
+// (captured) -> refunded, or -> failed at any point before paid.
+enum PaymentStatus {
+  created
+  pending
+  paid
+  failed
+  refunded
+}
+
+model Payment {
+  id                String        @id @default(uuid())
+  invoiceId         String?       @map("invoice_id")
+  invoice           Invoice?      @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  patientId         String        @map("patient_id")
+  patient           User          @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  organizationId    String?       @map("organization_id")
+  organization      Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  provider          String
+  providerOrderId   String?       @map("provider_order_id")
+  providerPaymentId String?       @map("provider_payment_id")
+  amount            Decimal       @db.Decimal(10, 2)
+  currency          String        @default("INR")
+  status            PaymentStatus @default(created)
+  errorCode         String?       @map("error_code")
+  errorMessage      String?       @map("error_message")
+  // Who on the org side initiated a refund — null for the payment itself,
+  // which is always patient-initiated.
+  refundedById      String?       @map("refunded_by")
+  refundedBy        User?         @relation("PaymentRefundedBy", fields: [refundedById], references: [id], onDelete: SetNull)
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  events PaymentEvent[]
+
+  @@index([organizationId, status])
+  @@map("payments")
+}
+
+model PaymentEvent {
+  id              String   @id @default(uuid())
+  paymentId       String   @map("payment_id")
+  payment         Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  providerEventId String   @unique @map("provider_event_id")
+  eventType       String   @map("event_type")
+  payload         Json     @default("{}")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@map("payment_events")
+}
+
+// ---------------------------------------------------------------------------
+// Audit / activity / security (direct ports)
+// ---------------------------------------------------------------------------
+
+enum ActivityAction {
+  create_doctor
+  create_staff
+  assign_doctor
+  accept_appointment
+  reject_appointment
+  block_appointment
+}
+
+enum ActivityActorRole {
+  hospital
+  staff
+}
+
+enum ActivityTargetType {
+  doctor
+  staff
+  appointment
+}
+
+model ActivityLog {
+  id             String             @id @default(uuid())
+  organizationId String             @map("organization_id")
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actorId        String             @map("actor_id")
+  actor          User               @relation("ActivityActor", fields: [actorId], references: [id], onDelete: Restrict)
+  actorName      String             @map("actor_name")
+  actorRole      ActivityActorRole  @map("actor_role")
+  action         ActivityAction
+  description    String
+  targetType     ActivityTargetType @map("target_type")
+  targetId       String             @map("target_id")
+  createdAt      DateTime           @default(now()) @map("created_at")
+
+  @@index([organizationId, createdAt])
+  @@map("activity_logs")
+}
+
+model AdminAuditLog {
+  id          String   @id @default(uuid())
+  adminId     String   @map("admin_id")
+  admin       User     @relation("AuditAdmin", fields: [adminId], references: [id], onDelete: Restrict)
+  action      String
+  targetType  String   @map("target_type")
+  targetId    String?  @map("target_id")
+  description String
+  metadata    Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([adminId, createdAt])
+  @@map("admin_audit_logs")
+}
+
+enum SecurityEventType {
+  fake_profile
+  spam
+  misbehavior
+  unusual_activity
+  access_violation
+}
+
+enum Severity {
+  low
+  medium
+  high
+  critical
+}
+
+enum SecurityStatus {
+  open
+  investigating
+  resolved
+  dismissed
+}
+
+model SecurityEvent {
+  id             String            @id @default(uuid())
+  userId         String?           @map("user_id")
+  user           User?             @relation("SecurityEventUser", fields: [userId], references: [id], onDelete: SetNull)
+  type           SecurityEventType
+  severity       Severity
+  status         SecurityStatus    @default(open)
+  score          Int               @default(0)
+  title          String
+  description    String
+  signals        String[]          @default([])
+  evidence       Json              @default("{}")
+  reviewedById   String?           @map("reviewed_by")
+  reviewedBy     User?             @relation("SecurityEventReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt     DateTime?         @map("reviewed_at")
+  resolutionNote String            @default("") @map("resolution_note")
+  createdAt      DateTime          @default(now()) @map("created_at")
+
+  @@index([status, severity, createdAt])
+  @@index([userId, createdAt])
+  @@map("security_events")
+}
+
+// ---------------------------------------------------------------------------
+// Support / Contact (Phase 2)
+// ---------------------------------------------------------------------------
+
+enum SupportTicketCategory {
+  general
+  billing
+  technical
+  medical
+  account
+  other
+}
+
+enum SupportTicketStatus {
+  open
+  in_progress
+  resolved
+  closed
+}
+
+enum SupportTicketPriority {
+  low
+  normal
+  high
+  urgent
+}
+
+// Covers both an unauthenticated public contact-form submission
+// (requesterId null, requesterName/requesterEmail captured directly) and an
+// authenticated patient/hospital/staff ticket (requesterId set). A
+// hospital/staff-raised ticket carries organizationId, scoping its
+// visibility to that org's own members plus admin; a patient/public ticket
+// leaves it null and is visible only to the requester and admin.
+model SupportTicket {
+  id             String                @id @default(uuid())
+  requesterId    String?               @map("requester_id")
+  requester      User?                 @relation("SupportTicketRequester", fields: [requesterId], references: [id], onDelete: SetNull)
+  requesterName  String                @default("") @map("requester_name")
+  requesterEmail String                @default("") @map("requester_email")
+  organizationId String?               @map("organization_id")
+  organization   Organization?         @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  category       SupportTicketCategory @default(general)
+  priority       SupportTicketPriority @default(normal)
+  status         SupportTicketStatus   @default(open)
+  subject        String
+  body           String
+  assignedToId   String?               @map("assigned_to")
+  assignedTo     User?                 @relation("SupportTicketAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  resolvedAt     DateTime?             @map("resolved_at")
+  createdAt      DateTime              @default(now()) @map("created_at")
+  updatedAt      DateTime              @updatedAt @map("updated_at")
+
+  replies SupportTicketReply[]
+
+  @@index([status, priority, createdAt])
+  @@index([organizationId, status])
+  @@index([requesterId])
+  @@map("support_tickets")
+}
+
+model SupportTicketReply {
+  id         String        @id @default(uuid())
+  ticketId   String        @map("ticket_id")
+  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId   String?       @map("author_id")
+  author     User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  body       String
+  // Internal notes are visible to staff/admin only, never to the requester —
+  // enforced in the controller, not by the schema.
+  isInternal Boolean       @default(false) @map("is_internal")
+  createdAt  DateTime      @default(now()) @map("created_at")
+
+  @@index([ticketId, createdAt])
+  @@map("support_ticket_replies")
+}
+
+// ---------------------------------------------------------------------------
+// Reviews (Phase 2)
+// ---------------------------------------------------------------------------
+
+enum ReviewStatus {
+  pending
+  approved
+  rejected
+}
+
+// One review per appointment (@@unique below) — the appointment itself is
+// the proof a genuine patient/doctor relationship existed, so eligibility
+// is "did this patient have a completed appointment with this doctor",
+// never a client-asserted claim. doctorId/organizationId are captured from
+// the appointment at review-creation time so a review keeps displaying
+// correctly even if that appointment's doctor link were ever to change.
+model Review {
+  id             String       @id @default(uuid())
+  appointmentId  String       @unique @map("appointment_id")
+  appointment    Appointment  @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  patientId      String       @map("patient_id")
+  patient        User         @relation("ReviewPatient", fields: [patientId], references: [id], onDelete: Cascade)
+  doctorId       String       @map("doctor_id")
+  doctor         User         @relation("ReviewDoctor", fields: [doctorId], references: [id], onDelete: Cascade)
+  organizationId String       @map("organization_id")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  rating         Int
+  body           String       @default("")
+  status         ReviewStatus @default(pending)
+  moderatedById  String?      @map("moderated_by")
+  moderatedBy    User?        @relation("ReviewModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+  moderatedAt    DateTime?    @map("moderated_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  @@index([doctorId, status])
+  @@index([organizationId, status])
+  @@index([status, createdAt])
+  @@map("reviews")
+}
+
+// ---------------------------------------------------------------------------
+// Multi-branch organizations (Phase 2)
+// ---------------------------------------------------------------------------
+
+// A location under a parent Organization. Every branch-scoped foreign key
+// elsewhere in the schema is nullable — an org that never creates a branch
+// keeps behaving exactly as it does today (branchId null = org-level),
+// so this is additive, not a breaking restructure of the single-location
+// model every existing installation relies on.
+model OrganizationBranch {
+  id             String       @id @default(uuid())
+  organizationId String       @map("organization_id")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  address        String
+  city           String?
+  state          String?
+  country        String?
+  lat            Float?
+  lng            Float?
+  phone          String?
+  bedCapacity    Int          @default(0) @map("bed_capacity")
+  active         Boolean      @default(true)
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  doctorAffiliations DoctorOrganization[]
+  staffMembers       OrganizationMember[]
+  appointments       Appointment[]
+  wards              Ward[]
+  admissions         Admission[]
+  receptionEntries   ReceptionQueueEntry[]
+
+  @@index([organizationId, active])
+  @@map("organization_branches")
+}
+
+// ---------------------------------------------------------------------------
+// Departments (Phase 2)
+// ---------------------------------------------------------------------------
+
+model Department {
+  id             String       @id @default(uuid())
+  organizationId String       @map("organization_id")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  description    String       @default("")
+  active         Boolean      @default(true)
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  doctorAffiliations DoctorOrganization[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, active])
+  @@map("departments")
+}
+
+// ---------------------------------------------------------------------------
+// Beds / Wards (Phase 2)
+// ---------------------------------------------------------------------------
+
+enum BedStatus {
+  available
+  occupied
+  maintenance
+}
+
+model Ward {
+  id             String              @id @default(uuid())
+  organizationId String              @map("organization_id")
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branchId       String?             @map("branch_id")
+  branch         OrganizationBranch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  name           String
+  wardType       String              @default("") @map("ward_type")
+  active         Boolean             @default(true)
+  createdAt      DateTime            @default(now()) @map("created_at")
+
+  beds       Bed[]
+  admissions Admission[]
+
+  @@index([organizationId, active])
+  @@map("wards")
+}
+
+// A bed's current occupant is derived by querying Admission where
+// bedId = this bed AND status = 'admitted' — deliberately not a
+// denormalized currentAdmissionId column, which would create a circular
+// foreign key between Bed and Admission for no real benefit.
+model Bed {
+  id        String    @id @default(uuid())
+  wardId    String    @map("ward_id")
+  ward      Ward      @relation(fields: [wardId], references: [id], onDelete: Cascade)
+  bedNumber String    @map("bed_number")
+  status    BedStatus @default(available)
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  admissions Admission[]
+
+  @@unique([wardId, bedNumber])
+  @@index([status])
+  @@map("beds")
+}
+
+// ---------------------------------------------------------------------------
+// Admissions (Phase 2)
+// ---------------------------------------------------------------------------
+
+enum AdmissionStatus {
+  admitted
+  discharged
+  transferred
+}
+
+model Admission {
+  id             String              @id @default(uuid())
+  patientId      String              @map("patient_id")
+  patient        User                @relation("AdmissionPatient", fields: [patientId], references: [id], onDelete: Restrict)
+  organizationId String              @map("organization_id")
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  branchId       String?             @map("branch_id")
+  branch         OrganizationBranch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  doctorId       String?             @map("doctor_id")
+  doctor         User?               @relation("AdmissionDoctor", fields: [doctorId], references: [id], onDelete: SetNull)
+  wardId         String?             @map("ward_id")
+  ward           Ward?               @relation(fields: [wardId], references: [id], onDelete: SetNull)
+  bedId          String?             @map("bed_id")
+  bed            Bed?                @relation(fields: [bedId], references: [id], onDelete: SetNull)
+  reason         String              @default("")
+  status         AdmissionStatus     @default(admitted)
+  admittedById   String              @map("admitted_by")
+  admittedBy     User                @relation("AdmissionAdmittedBy", fields: [admittedById], references: [id], onDelete: Restrict)
+  admittedAt     DateTime            @default(now()) @map("admitted_at")
+  dischargedAt   DateTime?           @map("discharged_at")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  statusHistory AdmissionStatusHistory[]
+
+  @@index([organizationId, status])
+  @@index([patientId])
+  @@index([wardId])
+  @@index([bedId])
+  @@map("admissions")
+}
+
+model AdmissionStatusHistory {
+  id          String           @id @default(uuid())
+  admissionId String           @map("admission_id")
+  admission   Admission        @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+  fromStatus  AdmissionStatus? @map("from_status")
+  toStatus    AdmissionStatus  @map("to_status")
+  changedById String?          @map("changed_by")
+  changedBy   User?            @relation(fields: [changedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime         @default(now()) @map("created_at")
+
+  @@index([admissionId, createdAt])
+  @@map("admission_status_history")
+}
+
+// ---------------------------------------------------------------------------
+// Reception / front-desk queue (Phase 2)
+// ---------------------------------------------------------------------------
+
+enum ReceptionQueueStatus {
+  waiting
+  in_progress
+  completed
+  no_show
+}
+
+model ReceptionQueueEntry {
+  id             String               @id @default(uuid())
+  organizationId String               @map("organization_id")
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branchId       String?              @map("branch_id")
+  branch         OrganizationBranch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  patientId      String               @map("patient_id")
+  patient        User                 @relation("ReceptionPatient", fields: [patientId], references: [id], onDelete: Restrict)
+  appointmentId  String?              @map("appointment_id")
+  appointment    Appointment?         @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  queueNumber    Int                  @map("queue_number")
+  status         ReceptionQueueStatus @default(waiting)
+  checkedInById  String               @map("checked_in_by")
+  checkedInBy    User                 @relation("ReceptionCheckedInBy", fields: [checkedInById], references: [id], onDelete: Restrict)
+  checkedInAt    DateTime             @default(now()) @map("checked_in_at")
+  checkedOutAt   DateTime?            @map("checked_out_at")
+
+  @@index([organizationId, status, checkedInAt])
+  @@map("reception_queue_entries")
+}
+
+// ---------------------------------------------------------------------------
+// Family / dependent linking (Phase 2)
+// ---------------------------------------------------------------------------
+
+enum FamilyRelationType {
+  spouse
+  child
+  parent
+  sibling
+  guardian
+  other
+}
+
+enum FamilyRelationStatus {
+  pending
+  accepted
+  revoked
+}
+
+// This record alone grants NOTHING. It only establishes that two accounts
+// are linked and that the related party consented (status must be
+// 'accepted', set by relatedUser themselves, not by primaryUser). Any
+// actual access to the related user's medical records/appointments must
+// still go through the existing, per-document DocumentAccessGrant (or an
+// equivalent explicit, revocable grant) — a family link is never, by
+// itself, read as authorization to view someone else's medical data.
+model FamilyRelationship {
+  id               String               @id @default(uuid())
+  primaryUserId    String               @map("primary_user_id")
+  primaryUser      User                 @relation("FamilyRelationPrimary", fields: [primaryUserId], references: [id], onDelete: Cascade)
+  relatedUserId    String               @map("related_user_id")
+  relatedUser      User                 @relation("FamilyRelationRelated", fields: [relatedUserId], references: [id], onDelete: Cascade)
+  relationshipType FamilyRelationType   @map("relationship_type")
+  status           FamilyRelationStatus @default(pending)
+  requestedById    String               @map("requested_by")
+  requestedBy      User                 @relation("FamilyRelationRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+  respondedAt      DateTime?            @map("responded_at")
+  createdAt        DateTime             @default(now()) @map("created_at")
+
+  @@unique([primaryUserId, relatedUserId])
+  @@index([relatedUserId, status])
+  @@map("family_relationships")
+}
+
+// ---------------------------------------------------------------------------
+// Health packages (Phase 2)
+// ---------------------------------------------------------------------------
+
+// organizationId nullable: a platform-wide package (null) vs. one a
+// specific hospital/clinic defines for itself.
+model HealthPackage {
+  id             String        @id @default(uuid())
+  organizationId String?       @map("organization_id")
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  description    String        @default("")
+  price          Decimal       @db.Decimal(10, 2)
+  active         Boolean       @default(true)
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  items    HealthPackageItem[]
+  bookings HealthPackageBooking[]
+
+  @@index([organizationId, active])
+  @@map("health_packages")
+}
+
+// A package's "included services" are always real LabTestCatalog rows —
+// never free text — so a package can never claim to include a test that
+// doesn't actually exist / isn't actually bookable.
+model HealthPackageItem {
+  id        String         @id @default(uuid())
+  packageId String         @map("package_id")
+  package   HealthPackage  @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  testId    String         @map("test_id")
+  test      LabTestCatalog @relation(fields: [testId], references: [id], onDelete: Restrict)
+
+  @@unique([packageId, testId])
+  @@map("health_package_items")
+}
+
+enum HealthPackageBookingStatus {
+  pending
+  confirmed
+  completed
+  cancelled
+}
+
+model HealthPackageBooking {
+  id        String                     @id @default(uuid())
+  patientId String                     @map("patient_id")
+  patient   User                       @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  packageId String                     @map("package_id")
+  package   HealthPackage              @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  status    HealthPackageBookingStatus @default(pending)
+  createdAt DateTime                   @default(now()) @map("created_at")
+
+  @@index([patientId])
+  @@map("health_package_bookings")
+}
+
+// ---------------------------------------------------------------------------
+// System settings / feature flags (Phase 2)
+// ---------------------------------------------------------------------------
+
+// Admin-only, audited via AdminAuditLog on every change (no separate audit
+// table needed — reuses the existing one). Secrets (API keys, provider
+// credentials) must NEVER live here — those stay in environment variables,
+// exactly as today; this table is only for non-secret, admin-tunable
+// product configuration.
+model SystemSetting {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  value       Json
+  description String   @default("")
+  updatedById String?  @map("updated_by")
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("system_settings")
+}
+
+// A flag with no row for its key is "off" — the application-side reader
+// must treat a missing row as a safe, predictable default (off), never
+// throw or assume "on".
+model FeatureFlag {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  enabled     Boolean  @default(false)
+  description String   @default("")
+  updatedById String?  @map("updated_by")
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("feature_flags")
+}
+
+// ---------------------------------------------------------------------------
+// Admin content / minimal CMS (Phase 2)
+// ---------------------------------------------------------------------------
+
+enum ContentType {
+  page
+  banner
+  announcement
+  faq
+}
+
+enum ContentStatus {
+  draft
+  published
+  archived
+}
+
+// Deliberately minimal — only what the Admin Panel's Content tool actually
+// needs (a title/body/media reference with a draft/published lifecycle and
+// an author), not a general-purpose CMS.
+model ContentItem {
+  id          String        @id @default(uuid())
+  type        ContentType
+  title       String
+  body        String        @default("")
+  mediaUrl    String?       @map("media_url")
+  status      ContentStatus @default(draft)
+  authorId    String        @map("author_id")
+  author      User          @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  publishedAt DateTime?     @map("published_at")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  @@index([type, status])
+  @@map("content_items")
+}
+
+// =============================================================================
+// PUBLIC PROVIDER DISCOVERY CATALOGUE (Zoheaca Search)
+// =============================================================================
+// A read-only, source-attributed directory of real-world doctors, hospitals/
+// clinics, and diagnostic labs — entirely separate from the authenticated
+// platform entities above (User/DoctorProfile/Organization/LabTestCatalog).
+// A DiscoveryDoctor is NOT a Zoheaca user account; a DiscoveryFacility is NOT
+// a Zoheaca-onboarded Organization tenant. These exist purely for public,
+// unauthenticated discovery/search, each row carrying its source and
+// verification provenance so the catalogue can be reverified/refreshed later.
+// Populated only via the explicit `npm run seed:providers` import — never by
+// ensurePgDemoAccounts() or any server-boot path.
+
+enum DiscoveryVerificationStatus {
+  verified // NMC/registry AND an official provider directory agree
+  provider_verified // confirmed only via an official hospital/lab directory
+  unverified // could not be adequately verified — never shown as a normal result
+}
+
+enum DiscoveryFacilityType {
+  hospital
+  clinic
+  diagnostic_lab
+}
+
+// Canonical city list — the only place city spelling/aliasing is resolved.
+// Adding a new city is a data insert, never a frontend or enum change.
+model DiscoveryCity {
+  id            String   @id @default(uuid())
+  canonicalName String   @unique @map("canonical_name") // e.g. "DELHI"
+  displayName   String   @map("display_name") // e.g. "Delhi"
+  state         String?
+  country       String   @default("India")
+  aliases       String[] @default([]) // e.g. ["New Delhi", "Delhi NCR"]
+  isActive      Boolean  @default(true) @map("is_active")
+  displayOrder  Int      @default(0) @map("display_order")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  doctors    DiscoveryDoctor[]
+  facilities DiscoveryFacility[]
+
+  @@map("discovery_cities")
+}
+
+model DiscoverySpecialty {
+  id            String   @id @default(uuid())
+  canonicalName String   @unique @map("canonical_name") // e.g. "Cardiology"
+  aliases       String[] @default([]) // e.g. ["heart", "cardiologist", "cardiac"]
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  doctors DiscoveryDoctor[]
+
+  @@map("discovery_specialties")
+}
+
+// Every discovery row (doctor/facility/test-offering) traces to exactly one
+// of these — the provenance record this whole catalogue exists to support.
+model DiscoverySource {
+  id         String   @id @default(uuid())
+  name       String   @unique // e.g. "Apollo Hospitals Official Website", "National Medical Register"
+  url        String?
+  sourceType String   @map("source_type") // govt_registry | hospital_directory | lab_website | accreditation_body
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  doctors       DiscoveryDoctor[]
+  facilities    DiscoveryFacility[]
+  testOfferings DiscoveryFacilityTest[]
+
+  @@map("discovery_sources")
+}
+
+model DiscoveryDoctor {
+  id                             String                      @id @default(uuid())
+  // Idempotent re-seeding is handled in seedProviders.js via a
+  // findFirst(fullName, cityId, specialtyId)-then-update/create pattern,
+  // not a DB-level unique key.
+  fullName                       String                      @map("full_name")
+  specialtyId                    String                      @map("specialty_id")
+  specialty                      DiscoverySpecialty          @relation(fields: [specialtyId], references: [id])
+  subSpecialty                   String?                     @map("sub_specialty")
+  qualifications                 String?
+  experienceYears                Int?                        @map("experience_years")
+  cityId                         String                      @map("city_id")
+  city                           DiscoveryCity               @relation(fields: [cityId], references: [id])
+  locality                       String?
+  address                        String?
+  languages                      String[]                    @default([])
+  facilityId                     String?                     @map("facility_id")
+  facility                       DiscoveryFacility?          @relation(fields: [facilityId], references: [id])
+  facilityNameRaw                String?                     @map("facility_name_raw") // used only if no facility row exists yet
+  registrationNumber             String?                     @map("registration_number")
+  registrationCouncil            String?                     @map("registration_council")
+  registrationVerificationSource String?                     @map("registration_verification_source")
+  verificationStatus             DiscoveryVerificationStatus @default(unverified) @map("verification_status")
+  sourceId                       String                      @map("source_id")
+  source                         DiscoverySource             @relation(fields: [sourceId], references: [id])
+  sourceUrl                      String?                     @map("source_url")
+  lastVerifiedAt                 DateTime                    @map("last_verified_at")
+  profileUrl                     String?                     @map("profile_url")
+  consultationFee                Decimal?                    @map("consultation_fee") @db.Decimal(10, 2)
+  bookable                       Boolean                     @default(false)
+  createdAt                      DateTime                    @default(now()) @map("created_at")
+  updatedAt                      DateTime                    @updatedAt @map("updated_at")
+
+  @@index([cityId, specialtyId])
+  @@index([verificationStatus])
+  @@map("discovery_doctors")
+}
+
+model DiscoveryFacility {
+  id                      String                      @id @default(uuid())
+  // Idempotent re-seeding is handled in seedProviders.js via a
+  // findFirst(officialName, cityId)-then-update/create pattern, not a
+  // DB-level unique key.
+  officialName            String                      @map("official_name")
+  facilityType            DiscoveryFacilityType       @map("facility_type")
+  parentOrganization      String?                     @map("parent_organization") // e.g. "Apollo Hospitals Enterprise"
+  cityId                  String                      @map("city_id")
+  city                    DiscoveryCity               @relation(fields: [cityId], references: [id])
+  locality                String?
+  address                 String?
+  lat                     Float?
+  lng                     Float?
+  specialtiesOffered      String[]                    @default([]) @map("specialties_offered")
+  emergencyAvailable      Boolean?                    @map("emergency_available")
+  accreditation           String[]                    @default([])
+  nablAccredited          Boolean?                    @map("nabl_accredited")
+  nablCertificateNumber   String?                     @map("nabl_certificate_number")
+  homeCollectionAvailable Boolean?                    @map("home_collection_available")
+  website                 String?
+  sourceId                String                      @map("source_id")
+  source                  DiscoverySource             @relation(fields: [sourceId], references: [id])
+  sourceUrl               String?                     @map("source_url")
+  verificationStatus      DiscoveryVerificationStatus @default(unverified) @map("verification_status")
+  lastVerifiedAt          DateTime                    @map("last_verified_at")
+  createdAt               DateTime                    @default(now()) @map("created_at")
+  updatedAt               DateTime                    @updatedAt @map("updated_at")
+
+  doctors       DiscoveryDoctor[]
+  testOfferings DiscoveryFacilityTest[]
+
+  @@index([cityId, facilityType])
+  @@index([verificationStatus])
+  @@map("discovery_facilities")
+}
+
+// Canonical diagnostic test taxonomy — "CBC" / "Complete Blood Count" /
+// "Complete Haemogram" all resolve to one row via `aliases`.
+model DiscoveryTest {
+  id            String   @id @default(uuid())
+  canonicalName String   @unique @map("canonical_name") // "Complete Blood Count"
+  shortCode     String?  @map("short_code") // "CBC"
+  aliases       String[] @default([])
+  category      String? // e.g. "Hematology", "Imaging"
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  offerings DiscoveryFacilityTest[]
+
+  @@map("discovery_tests")
+}
+
+// Which facility offers which test — price only populated when a real,
+// sourced figure exists; null otherwise (never fabricated).
+model DiscoveryFacilityTest {
+  id             String            @id @default(uuid())
+  facilityId     String            @map("facility_id")
+  facility       DiscoveryFacility @relation(fields: [facilityId], references: [id])
+  testId         String            @map("test_id")
+  test           DiscoveryTest     @relation(fields: [testId], references: [id])
+  price          Decimal?          @db.Decimal(10, 2)
+  sourceId       String?           @map("source_id")
+  source         DiscoverySource?  @relation(fields: [sourceId], references: [id])
+  sourceUrl      String?           @map("source_url")
+  lastVerifiedAt DateTime?         @map("last_verified_at")
+  createdAt      DateTime          @default(now()) @map("created_at")
+
+  @@unique([facilityId, testId])
+  @@map("discovery_facility_tests")
+}

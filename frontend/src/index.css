@@ -1,117 +1,668 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap');
-@import url('https://api.fontshare.com/v2/css?f[]=clash-display@400,500,600,700&display=swap');
 @import "tailwindcss";
 
 @theme {
-  /* Clinical Warmth Brand Colors */
-  --color-brand-mint: #a7fccd;
-  --color-brand-teal: #0d9488;
-  --color-brand-lake: #2b59d1;
-  --color-brand-sky: #cfdaf5;
-  --color-brand-navy: #0f172a;
-  --color-brand-offwhite: #FAFAF9;
-  --color-brand-emerald: #0D9488;
-  --color-brand-slate: #334155;
-  --color-brand-ash: #E2E8F0;
-  --color-brand-surface: #FFFFFF;
-  --color-brand-ink: #020617;
+  --color-brand-50: #eefcf6;
+  --color-brand-100: #d5f7e7;
+  --color-brand-500: #0ea273;
+  --color-brand-600: #0a8a61;
+  --color-brand-700: #086f4e;
 
-  /* UI Aliases */
-  --color-background: #fafaf9;
+  /* Zoheaca light & clean design system */
+  --color-background: #f8fafc;
   --color-foreground: #0f172a;
-  
-  --color-primary: #0d9488;
-  --color-primary-foreground: #ffffff;
-  
-  --color-secondary: #f1f5f9;
-  --color-secondary-foreground: #1e293b;
-  
-  --color-muted: #f1f5f9;
-  --color-muted-foreground: #64748b;
-  
-  --color-card: #ffffff;
-  --color-card-foreground: #0f172a;
-
-  --color-popover: #ffffff;
-  --color-popover-foreground: #0f172a;
-
-  --color-accent: #f8fafc;
-  --color-accent-foreground: #0f172a;
-
-  --color-destructive: #ef4444;
-  --color-destructive-foreground: #fafaf9;
-  
+  --color-surface: #ffffff;
+  --color-surface-dim: #f1f5f9;
+  --color-surface-bright: #ffffff;
+  --color-surface-container: #ffffff;
+  --color-surface-container-low: #f8fafc;
+  --color-surface-container-high: #f1f5f9;
+  --color-surface-container-highest: #e2e8f0;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-variant: #f8fafc;
+  --color-on-background: #0f172a;
+  --color-on-surface: #0f172a;
+  --color-on-surface-variant: #64748b;
   --color-border: #e2e8f0;
-  --color-input: #e2e8f0;
-  --color-ring: #0d9488;
-  
-  /* Typography */
-  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-serif: 'Clash Display', ui-serif, Georgia, serif;
-  --font-mono: "Space Mono", ui-monospace, SFMono-Regular, monospace;
-  
-  /* Radii */
-  --radius-lg: 20px;
-  --radius-xl: 32px;
-  --radius-full: 9999px;
-  
-  /* Animations */
-  --animate-fade-in: fade-in 0.3s ease-out;
-  --animate-slide-up: slide-up 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-scale-in: scale-in 0.2s ease-out;
-  --animate-shimmer: shimmer 2s infinite linear;
+  --color-outline: #94a3b8;
+  --color-outline-variant: #cbd5e1;
 
-  @keyframes fade-in {
-    from { opacity: 0; }
-    to { opacity: 1; }
+  /* ── Zoheaca Primary Button Green (#0FA87A) ── */
+  --color-primary:            #0FA87A;   /* base CTA green — matches social icons */
+  --color-primary-hover:      #0c8e66;   /* darker on hover */
+  --color-primary-active:     #0a7a58;   /* pressed/active state */
+  --color-primary-muted:      #0FA87A99; /* disabled/ghost */
+  --color-primary-light:      #e6f7f2;   /* light tint background (e.g. badge) */
+  --color-primary-ring:       #6edabb;   /* focus ring colour */
+  --color-on-primary:         #ffffff;
+
+  --color-secondary: #006591;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #39b8fd;
+  --color-destructive: #ef4444;
+  --color-error: #ba1a1a;
+  --color-warning: #f59e0b;
+
+  --font-sans: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Playfair Display", "DM Serif Display", "Newsreader", "Cormorant Garamond", Georgia, serif;
+
+  --text-h1: 40px;
+  --text-h1--line-height: 1.15;
+  --text-h1--font-weight: 700;
+
+  --text-h1-mobile: 28px;
+  --text-h1-mobile--line-height: 1.15;
+  --text-h1-mobile--font-weight: 700;
+
+  --text-h2: 32px;
+  --text-h2--line-height: 1.15;
+  --text-h2--font-weight: 700;
+
+  --text-h3: 22px;
+  --text-h3--line-height: 1.15;
+  --text-h3--font-weight: 600;
+
+  --text-body-lg: 18px;
+  --text-body-lg--line-height: 1.65;
+
+  --text-body-default: 16px;
+  --text-body-default--line-height: 1.65;
+
+  --text-body-sm: 14px;
+  --text-body-sm--line-height: 1.65;
+
+  --text-caption-label: 12px;
+  --text-caption-label--line-height: 1.15;
+  --text-caption-label--letter-spacing: 0.08em;
+  --text-caption-label--font-weight: 500;
+
+  --text-stat-number: 36px;
+  --text-stat-number--line-height: 1.15;
+  --text-stat-number--font-weight: 800;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+  font-family: var(--font-sans);
+}
+
+/* ── Doctor Portal Brand Theme (Zoheaca Emerald Brand) ── */
+.doctor-portal {
+  --color-primary: #0FA87A;          /* Zoheaca Emerald CTA green */
+  --color-primary-hover: #0c8e66;    /* darker emerald on hover */
+  --color-primary-active: #0a7a58;   /* pressed/active state */
+  --color-primary-muted: rgba(15, 168, 122, 0.6);
+  --color-primary-light: #e6f7f2;    /* light emerald tint */
+  --color-primary-ring: #6edabb;     /* focus ring colour */
+  --color-on-primary: #ffffff;
+}
+
+@keyframes float-slow {
+  0%, 100% {
+    transform: translateY(0px);
   }
-  @keyframes slide-up {
-    from { opacity: 0; transform: translateY(16px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-  @keyframes scale-in {
-    from { opacity: 0; transform: scale(0.95); }
-    to { opacity: 1; transform: scale(1); }
-  }
-  @keyframes shimmer {
-    from { background-position: 200% 0; }
-    to { background-position: -200% 0; }
+  50% {
+    transform: translateY(-8px);
   }
 }
 
-@layer base {
-  :root {
-    /* For components that might still use CSS variables explicitly */
-    --background: var(--color-background);
-    --foreground: var(--color-foreground);
-    --primary: var(--color-primary);
-    --primary-foreground: var(--color-primary-foreground);
-    --secondary: var(--color-secondary);
-    --secondary-foreground: var(--color-secondary-foreground);
-    --muted: var(--color-muted);
-    --muted-foreground: var(--color-muted-foreground);
-    --border: var(--color-border);
+@keyframes bounce-subtle {
+  0%, 100% {
+    transform: translateY(0px);
   }
+  50% {
+    transform: translateY(-5px);
+  }
+}
 
-  body {
-    @apply bg-background text-foreground antialiased;
-    font-family: var(--font-sans);
-    font-size: 15px; /* Slightly larger, more readable body */
+@keyframes bounce-subtle-delayed {
+  0%, 100% {
+    transform: translateY(0px);
   }
-  
-  h1, h2, h3, h4, h5, h6, .font-serif {
-    font-family: var(--font-serif);
-    font-weight: 600; /* Confident weight for Outfit */
-    letter-spacing: -0.02em;
+  50% {
+    transform: translateY(5px);
   }
-  
-  /* Reduced motion preference */
-  @media (prefers-reduced-motion: reduce) {
-    *, ::before, ::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-      scroll-behavior: auto !important;
-    }
+}
+
+.animate-float-slow {
+  animation: float-slow 4.5s ease-in-out infinite;
+}
+
+.animate-bounce-subtle {
+  animation: bounce-subtle 3.5s ease-in-out infinite;
+}
+
+.animate-bounce-subtle-delayed {
+  animation: bounce-subtle-delayed 4s ease-in-out infinite;
+}
+
+@keyframes marquee-infinite {
+  0% {
+    transform: translateX(0%);
   }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee-infinite {
+  display: flex;
+  width: max-content;
+  animation: marquee-infinite 32s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee-infinite:hover {
+  animation-play-state: paused;
+}
+
+/* ── Seamless Doctor Faculty Ribbon Marquee (Moving Left to Right) ── */
+@keyframes marquee-left-to-right {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0%, 0, 0);
+  }
+}
+
+.animate-marquee-left-to-right {
+  display: flex;
+  width: max-content;
+  animation: marquee-left-to-right 24s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee-left-to-right:hover {
+  animation-play-state: paused;
+}
+
+/* ── Doctor Upper Image Living Float & Drift ── */
+@keyframes doctor-portrait-drift {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-8px) scale(1.015);
+  }
+}
+
+.animate-doctor-drift {
+  animation: doctor-portrait-drift 5.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* ── Seamless Patient Review Cards Marquee (Right to Left) ── */
+@keyframes marquee-reviews {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee-reviews {
+  display: flex;
+  width: max-content;
+  animation: marquee-reviews 48s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee-reviews:hover {
+  animation-play-state: paused;
+}
+
+/* ── Page Load Entrance Animations (GPU accelerated, cubic-bezier ease-out) ── */
+@keyframes enter-from-left {
+  0% {
+    transform: translate3d(-30px, 0, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes enter-from-right {
+  0% {
+    transform: translate3d(30px, 0, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes enter-from-bottom {
+  0% {
+    transform: translate3d(0, 30px, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+.animate-enter-left {
+  animation: enter-from-left 1s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-enter-right {
+  animation: enter-from-right 1s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-enter-bottom {
+  animation: enter-from-bottom 1s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ── Premium Shining Text & Luxury Motion Animations ── */
+@keyframes text-shine-sweep {
+  0% {
+    background-position: 100% 50%;
+  }
+  50% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes button-shine {
+  0% {
+    transform: translateX(-150%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(250%) skewX(-20deg);
+  }
+}
+
+@keyframes pulse-halo {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.22;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 0.35;
+  }
+}
+
+@keyframes spin-ultra-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.text-shimmer-navy {
+  background: linear-gradient(
+    115deg,
+    #0A192F 0%,
+    #0A192F 30%,
+    #334155 42%,
+    #cbd5e1 48%,
+    #ffffff 50%,
+    #cbd5e1 52%,
+    #334155 58%,
+    #0A192F 70%,
+    #0A192F 100%
+  );
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  color: transparent;
+  animation: text-shine-sweep 4.5s ease-in-out infinite;
+}
+
+.text-shimmer-emerald {
+  background: linear-gradient(
+    115deg,
+    #0FA87A 0%,
+    #0FA87A 28%,
+    #10B981 38%,
+    #a7f3d0 46%,
+    #ffffff 50%,
+    #a7f3d0 54%,
+    #10B981 62%,
+    #0FA87A 72%,
+    #0FA87A 100%
+  );
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  color: transparent;
+  animation: text-shine-sweep 4.5s ease-in-out infinite;
+  animation-delay: 0.35s;
+  filter: drop-shadow(0 2px 14px rgba(16, 168, 122, 0.28));
+}
+
+.animate-pulse-halo {
+  animation: pulse-halo 6s ease-in-out infinite;
+}
+
+.animate-spin-slow {
+  animation: spin-ultra-slow 50s linear infinite;
+}
+
+@keyframes container-breathe {
+  0%, 100% {
+    box-shadow: 0 18px 40px -12px rgba(11, 37, 69, 0.08), 0 0 0 1px rgba(255, 255, 255, 0.95);
+  }
+  50% {
+    box-shadow: 0 22px 46px -10px rgba(15, 168, 122, 0.12), 0 0 0 1px rgba(15, 168, 122, 0.18);
+  }
+}
+
+.animate-container-breathe {
+  animation: container-breathe 4.5s ease-in-out infinite;
+}
+
+/* Moving light sweep highlight for buttons */
+.btn-shimmer-effect {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-shimmer-effect::after {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(
+    60deg,
+    transparent 35%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 65%
+  );
+  transform: translateX(-150%) skewX(-20deg);
+  animation: button-shine 4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-enter-left,
+  .animate-enter-right,
+  .animate-enter-bottom,
+  .text-shimmer-navy,
+  .text-shimmer-emerald,
+  .btn-shimmer-effect::after,
+  .animate-search-glow,
+  .animate-search-sweep {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}
+
+/* ── Hero Search Bar Ambient Shining Glow & Background Sheen ── */
+@keyframes search-glow-breathe {
+  0%, 100% {
+    opacity: 0.55;
+    filter: blur(16px);
+    transform: scale(0.995);
+  }
+  50% {
+    opacity: 0.88;
+    filter: blur(24px);
+    transform: scale(1.008);
+  }
+}
+
+@keyframes search-sweep-shimmer {
+  0% {
+    transform: translateX(-150%) skewX(-20deg);
+  }
+  35%, 100% {
+    transform: translateX(250%) skewX(-20deg);
+  }
+}
+
+.animate-search-glow {
+  animation: search-glow-breathe 4.5s ease-in-out infinite;
+  will-change: transform, opacity, filter;
+}
+
+.animate-search-sweep {
+  animation: search-sweep-shimmer 6s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* ── Custom Thin Scrollbar for Search Dropdown ── */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #f8fafc;
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #0FA87A;
+}
+
+/* ── Live Geospatial Healthcare Radar Animations ── */
+@keyframes radar-sweep-360 {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes radar-ping-ring {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@keyframes conduit-dash {
+  to {
+    stroke-dashoffset: -36;
+  }
+}
+
+.animate-radar-sweep {
+  animation: radar-sweep-360 9s linear infinite;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.animate-radar-ping {
+  animation: radar-ping-ring 2.5s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.animate-conduit-dash {
+  stroke-dasharray: 6 6;
+  animation: conduit-dash 2s linear infinite;
+}
+
+/* ── Authentic Care Map Leaflet Styling ── */
+.leaflet-popup-content-wrapper {
+  border-radius: 18px !important;
+  box-shadow: 0 12px 30px -6px rgba(11, 40, 84, 0.18), 0 4px 12px -2px rgba(15, 168, 122, 0.12) !important;
+  border: 1px solid rgba(15, 168, 122, 0.25) !important;
+  padding: 6px !important;
+}
+.leaflet-popup-tip {
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 168, 122, 0.25) !important;
+}
+.custom-facility-pin {
+  background: transparent !important;
+  border: none !important;
+}
+.leaflet-control-zoom {
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 14px !important;
+  overflow: hidden !important;
+  box-shadow: 0 4px 14px rgba(11, 40, 84, 0.08) !important;
+  margin-right: 16px !important;
+  margin-bottom: 16px !important;
+}
+.leaflet-control-zoom a {
+  color: #0b2854 !important;
+  font-weight: 700 !important;
+  width: 34px !important;
+  height: 34px !important;
+  line-height: 34px !important;
+}
+.leaflet-control-zoom a:hover {
+  background: #f0fdf8 !important;
+  color: #0fa87a !important;
+}
+
+/* ── Animated Clinical Map Border & HUD Accents ── */
+@keyframes map-border-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes map-border-glow-pulse {
+  0%, 100% {
+    opacity: 0.45;
+    filter: blur(12px);
+    transform: scale(0.995);
+  }
+  50% {
+    opacity: 0.9;
+    filter: blur(20px);
+    transform: scale(1.01);
+  }
+}
+
+@keyframes scan-line-horizontal {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.animate-map-border-spin {
+  animation: map-border-spin 8s linear infinite;
+  will-change: transform;
+}
+
+.animate-doctor-border-spin {
+  animation: map-border-spin 4.5s linear infinite;
+  will-change: transform;
+}
+
+@keyframes doctor-spin-fast {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-doctor-laser-border {
+  animation: doctor-spin-fast 3.5s linear infinite;
+  will-change: transform;
+}
+
+.highlight-green-glow {
+  box-shadow: 0 0 0 2px rgba(15, 168, 122, 0.5), 0 0 30px rgba(15, 168, 122, 0.5), 0 0 60px rgba(16, 185, 129, 0.3);
+}
+
+.animate-doctor-border-glow {
+  animation: map-border-glow-pulse 3.5s ease-in-out infinite;
+  will-change: opacity, filter, transform;
+}
+
+.animate-map-border-glow {
+  animation: map-border-glow-pulse 4.5s ease-in-out infinite;
+  will-change: opacity, filter, transform;
+}
+
+.animate-scan-line {
+  animation: scan-line-horizontal 3.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+/* ── UNUS 3D Interactive Cards Keyframes & Utility Classes ── */
+@keyframes orbit-ring-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes coin-hover-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(1.5deg);
+  }
+}
+
+@keyframes coin-sheen-sweep {
+  0% {
+    transform: translateX(-150%) rotate(45deg);
+  }
+  100% {
+    transform: translateX(250%) rotate(45deg);
+  }
+}
+
+.animate-orbit-ring {
+  animation: orbit-ring-spin 16s linear infinite;
+  will-change: transform;
+}
+
+.animate-orbit-ring-fast {
+  animation: orbit-ring-spin 7s linear infinite;
+  will-change: transform;
+}
+
+.animate-coin-float {
+  animation: coin-hover-float 4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-coin-sheen {
+  animation: coin-sheen-sweep 3.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes counter-orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+.animate-counter-orbit {
+  animation: counter-orbit-spin 16s linear infinite;
+  will-change: transform;
 }

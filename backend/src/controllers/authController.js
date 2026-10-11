@@ -33,26 +33,6 @@ export const register = asyncHandler(async (req, res) => {
     }
   }
 
-  await notifyUser(user._id, {
-    actor: user._id, type: 'welcome', category: 'account',
-    title: `Welcome to Zoheaca, ${user.name}`,
-    message: role === 'patient'
-      ? 'Your patient account is ready. Find a doctor and book your first appointment.'
-      : 'Your facility account is ready. Add doctors and staff to begin managing appointments.',
-    details: { role: user.role, email: user.email },
-    entityType: 'user', entityId: user._id,
-    actionUrl: role === 'patient' ? '/patient' : '/hospital',
-  });
-  if (role === 'hospital') {
-    await notifyAdmins({
-      actor: user._id, type: 'hospital_registered', category: 'account', priority: 'high',
-      title: 'New facility registered',
-      message: `${req.body.facilityName} registered as a ${req.body.profileType}.`,
-      details: { facilityName: req.body.facilityName, profileType: req.body.profileType, address: req.body.address, email: user.email },
-      entityType: 'user', entityId: user._id, actionUrl: '/admin',
-    });
-  }
-
   const passwordHash = await bcrypt.hash(password, 10);
   const user = await User.create({ name, email, passwordHash, phone, role });
 
@@ -69,6 +49,32 @@ export const register = asyncHandler(async (req, res) => {
     token,
     user: { id: user._id, name: user.name, email: user.email, role: user.role },
   });
+
+  // Response is already sent — notification failures here must never surface
+  // as a second response or an unhandled rejection.
+  try {
+    await notifyUser(user._id, {
+      actor: user._id, type: 'welcome', category: 'account',
+      title: `Welcome to Zoheaca, ${user.name}`,
+      message: role === 'patient'
+        ? 'Your patient account is ready. Find a doctor and book your first appointment.'
+        : 'Your facility account is ready. Add doctors and staff to begin managing appointments.',
+      details: { role: user.role, email: user.email },
+      entityType: 'user', entityId: user._id,
+      actionUrl: role === 'patient' ? '/patient' : '/hospital',
+    });
+    if (role === 'hospital') {
+      await notifyAdmins({
+        actor: user._id, type: 'hospital_registered', category: 'account', priority: 'high',
+        title: 'New facility registered',
+        message: `${req.body.facilityName} registered as a ${req.body.profileType}.`,
+        details: { facilityName: req.body.facilityName, profileType: req.body.profileType, address: req.body.address, email: user.email },
+        entityType: 'user', entityId: user._id, actionUrl: '/admin',
+      });
+    }
+  } catch (err) {
+    console.error('Post-registration notification failed:', err);
+  }
 });
 
 export const login = asyncHandler(async (req, res) => {

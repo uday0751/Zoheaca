@@ -5,6 +5,7 @@ import {
   updateStatus,
   updateConsultation,
   addAttachment,
+  viewAttachment,
   deleteAttachment,
   saveInvoice,
   updateInvoiceStatus,
@@ -22,6 +23,8 @@ router.patch('/:id/status', requireAuth, requireRole('patient', 'doctor'), requi
 router.patch('/:id/consultation', requireAuth, requireRole('doctor'), requireFeature('appointment_management'), updateConsultation);
 
 router.post('/:id/attachments', requireAuth, requireRole('doctor'), requireFeature('appointment_management'), upload.single('file'), addAttachment);
+// Ownership (patient/doctor/hospital/staff/admin) is enforced inside the controller.
+router.get('/:id/attachments/:attachmentId/file', requireAuth, viewAttachment);
 router.delete('/:id/attachments/:attachmentId', requireAuth, requireRole('doctor'), requireFeature('appointment_management'), deleteAttachment);
 
 router.put('/:id/invoice', requireAuth, requireRole('doctor'), requireFeature('billing'), saveInvoice);

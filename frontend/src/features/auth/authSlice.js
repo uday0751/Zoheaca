@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import apiClient from '../../api/client';
+import apiClient, { clearSession } from '../../api/client';
 
 const storedUser = localStorage.getItem('user');
 
@@ -10,19 +10,29 @@ const initialState = {
   error: null,
 };
 
+// Authenticates against the PostgreSQL backend (/api/pg/auth/login) —
+// the operational source of truth for every portal since the cutover.
+// Response shape is { accessToken, user }, not Mongo's { token, user };
+// normalized to { token, user } below so every existing consumer of
+// state.auth.token/.user (ProtectedRoute, every portal layout, ...)
+// keeps working unchanged.
 export const login = createAsyncThunk('auth/login', async (credentials, { rejectWithValue }) => {
   try {
     const { data } = await apiClient.post('/auth/login', credentials);
-    return data;
+    return { token: data.accessToken, user: data.user };
   } catch (err) {
     return rejectWithValue(err.response?.data?.message || 'Login failed');
   }
 });
 
+// Postgres only allows public self-registration as 'patient' or
+// 'hospital' (doctors/staff are provisioned by their hospital) — same
+// restriction the Mongo backend enforced; register.jsx's role choices are
+// unaffected.
 export const register = createAsyncThunk('auth/register', async (payload, { rejectWithValue }) => {
   try {
     const { data } = await apiClient.post('/auth/register', payload);
-    return data;
+    return { token: data.accessToken, user: data.user };
   } catch (err) {
     return rejectWithValue(err.response?.data?.message || 'Registration failed');
   }
@@ -37,6 +47,17 @@ export const updateMe = createAsyncThunk('auth/updateMe', async (payload, { reje
   }
 });
 
+// Postgres tracks real, revocable server-side sessions (Phase 3's
+// RefreshToken table) — unlike the old Mongo flow, "logout" now has
+// something real to tell the server. Best-effort and fire-and-forget: the
+// UI clears local state immediately either way (same instant-logout feel
+// every portal layout already has), but this closes the gap where a
+// stolen refresh-token cookie would otherwise still work after logout.
+export const logoutAsync = () => (dispatch) => {
+  apiClient.post('/auth/logout').catch(() => {});
+  dispatch(logout());
+};
+
 const authSlice = createSlice({
   name: 'auth',
   initialState,
@@ -44,8 +65,7 @@ const authSlice = createSlice({
     logout(state) {
       state.user = null;
       state.token = null;
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
+      clearSession();
     },
   },
   extraReducers: (builder) => {

@@ -17,9 +17,7 @@ const TEST_USERS = [
   { name: 'Zoheaca Admin', email: 'admin@zoheaca.com', password: 'Admin@123', role: 'admin' },
 ];
 
-async function seed() {
-  await connectDB();
-
+export async function runSeed() {
   let hospitalUserId = null;
 
   for (const entry of TEST_USERS) {
@@ -91,10 +89,15 @@ async function seed() {
   }
 
   console.log('Seed complete.');
-  process.exit(0);
 }
 
-seed().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (process.argv[1] && process.argv[1].endsWith('seed.js')) {
+  connectDB()
+    .then(() => runSeed())
+    .then(() => process.exit(0))
+    .catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
+}
+

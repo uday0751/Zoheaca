@@ -3,6 +3,7 @@ import path from 'path';
 import Appointment from '../models/Appointment.js';
 import DoctorProfile from '../models/DoctorProfile.js';
 import PatientProfile from '../models/PatientProfile.js';
+import StaffProfile from '../models/StaffProfile.js';
 import User from '../models/User.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { UPLOAD_DIR } from '../middleware/upload.js';
@@ -279,6 +280,48 @@ export const addAttachment = asyncHandler(async (req, res) => {
     entityType: 'appointment', entityId: appointment._id, actionUrl: '/patient/medical-records',
   });
   await respondWithAppointment(res, appointment._id, 201);
+});
+
+// Attachments are medical documents — they are never served statically.
+// Every fetch is authenticated and checked against the same relationship
+// that already governs the rest of the appointment (patient who owns it,
+// the assigned doctor, the owning hospital, staff of that hospital, admin).
+export const viewAttachment = asyncHandler(async (req, res) => {
+  const appointment = await Appointment.findById(req.params.id);
+  if (!appointment) {
+    return res.status(404).json({ message: 'Appointment not found' });
+  }
+
+  const uid = req.user.id;
+  const role = req.user.role;
+  let authorized =
+    (role === 'patient' && String(appointment.patient) === uid) ||
+    (role === 'doctor' && String(appointment.doctor) === uid) ||
+    (role === 'hospital' && String(appointment.hospital) === uid) ||
+    role === 'admin';
+
+  if (!authorized && role === 'staff') {
+    const staff = await StaffProfile.findOne({ user: uid });
+    authorized = !!staff && String(staff.hospital) === String(appointment.hospital);
+  }
+
+  if (!authorized) {
+    return res.status(403).json({ message: 'Forbidden' });
+  }
+
+  const attachment = appointment.attachments.id(req.params.attachmentId);
+  if (!attachment) {
+    return res.status(404).json({ message: 'Attachment not found' });
+  }
+
+  const filePath = path.join(UPLOAD_DIR, path.basename(attachment.url));
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({ message: 'File not found' });
+  }
+
+  res.setHeader('Content-Type', attachment.mimeType || 'application/octet-stream');
+  res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(attachment.name)}"`);
+  fs.createReadStream(filePath).pipe(res);
 });
 
 export const deleteAttachment = asyncHandler(async (req, res) => {

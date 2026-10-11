@@ -8,5 +8,25 @@ services:
     volumes:
       - mongo-data:/data/db
 
+  # PostgreSQL — being introduced alongside MongoDB during the Mongo ->
+  # Postgres migration (see backend/prisma/schema.prisma). Not yet the live
+  # datasource for the API. If Docker isn't available, `npm run db:start`
+  # in backend/ runs an equivalent project-local embedded instance instead
+  # (see backend/scripts/start-db.js) — use one or the other, not both, and
+  # match DATABASE_URL in backend/.env to whichever you're running.
+  postgres:
+    image: postgres:18
+    container_name: zoheaca-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zoheaca
+      POSTGRES_PASSWORD: zoheaca
+      POSTGRES_DB: zoheaca
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
 volumes:
   mongo-data:
+  postgres-data:

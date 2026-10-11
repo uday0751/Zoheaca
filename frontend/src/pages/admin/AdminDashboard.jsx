@@ -1,22 +1,255 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { getAdminOverview } from '../../api/admin';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import AdminLayout from './AdminLayout';
-import { PageHeader, StatCard, StatusBadge } from './AdminUI';
+import AdminHeader from './components/AdminHeader';
+import AdminKpiCards from './components/AdminKpiCards';
+import AdminAppointmentChart from './components/AdminAppointmentChart';
+import AdminVerificationQueue from './components/AdminVerificationQueue';
+import AdminAttentionRequired from './components/AdminAttentionRequired';
+import AdminPlatformHealth from './components/AdminPlatformHealth';
+import AdminActivityFeed from './components/AdminActivityFeed';
+import AdminTopProviders from './components/AdminTopProviders';
+import AdminReviewModal from './components/AdminReviewModal';
+import AdminLoadingState from './components/AdminLoadingState';
+import AdminErrorState from './components/AdminErrorState';
+import { getAdminOverview, verifyDoctor, reviewHospitalVerification } from '../../api/adminPg';
+import {
+  CheckCircle2,
+  AlertCircle,
+  Sparkles,
+  Layers,
+  Activity,
+  Award,
+  Calendar,
+  Radio,
+} from 'lucide-react';
+
+// Maps the /admin/overview response onto the per-card shape AdminKpiCards
+// expects. Only `value` is supplied — the component falls back to sane
+// defaults for change/trend/sparkline, since the backend doesn't (yet)
+// track historical KPI deltas.
+function mapOverviewToKpiData(overview) {
+  if (!overview) return null;
+  const patients = overview.roleCounts?.patient || 0;
+  const doctors = overview.doctors || 0;
+  const hospitals = overview.organizations || 0;
+  return {
+    totalPatients: { value: patients.toLocaleString(), statusText: 'Active registry' },
+    activeDoctors: { value: doctors.toLocaleString(), statusText: `${overview.unverifiedDoctors} pending verification` },
+    activeHospitals: { value: hospitals.toLocaleString(), statusText: 'Network facilities' },
+    todayAppointments: { value: (overview.appointmentsToday || 0).toLocaleString(), statusText: 'Scheduled today' },
+    pendingVerifications: { value: (overview.unverifiedDoctors || 0).toLocaleString(), statusText: 'Awaiting review' },
+  };
+}
 
 export default function AdminDashboard() {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState('');
-  useEffect(() => { getAdminOverview().then(setData).catch((err) => setError(err.response?.data?.message || 'Failed to load admin overview')); }, []);
-  const metrics = data?.metrics || {};
-  return <AdminLayout><main className="p-7">
-    <PageHeader eyebrow="Executive overview" title="Platform command center" description="Monitor adoption, safety, access, and operational activity across the entire Zoheaca network." actions={<><Link to="/admin/hospitals" className="rounded-lg bg-primary px-4 py-2 text-body-sm font-semibold text-on-primary">Create facility</Link><Link to="/admin/security" className="rounded-lg border border-border px-4 py-2 text-body-sm font-semibold text-on-surface">Run safety scan</Link></>} />
-    {error && <p className="mb-4 rounded-lg bg-destructive/10 p-3 text-destructive">{error}</p>}
-    <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><StatCard icon="group" label="Total users" value={metrics.users} detail={`${metrics.newUsers || 0} joined in 30 days`} /><StatCard icon="verified_user" label="Active accounts" value={metrics.activeUsers} detail={`${metrics.blockedUsers || 0} blocked`} /><StatCard icon="local_hospital" label="Facilities" value={metrics.facilities} detail={`${metrics.appointments || 0} appointments`} tone="secondary" /><StatCard icon="shield" label="Open risk signals" value={metrics.openRisks} detail={`${metrics.highRisks || 0} high or critical`} tone={metrics.highRisks ? 'danger' : 'primary'} /></section>
-    <section className="mt-6 grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-      <div className="rounded-2xl border border-border bg-surface-container-low p-5"><div className="mb-5 flex items-center justify-between"><div><h2 className="text-h3 text-on-surface">User composition</h2><p className="text-body-sm text-on-surface-variant">Accounts by platform role</p></div><Link to="/admin/analytics" className="text-body-sm font-semibold text-primary">View analytics →</Link></div><div className="space-y-4">{(data?.roleCounts || []).map((item) => { const pct = metrics.users ? Math.round(item.count / metrics.users * 100) : 0; return <div key={item._id}><div className="mb-1 flex justify-between text-body-sm"><span className="capitalize text-on-surface">{item._id}</span><span className="text-on-surface-variant">{item.count} · {pct}%</span></div><div className="h-2 rounded-full bg-surface-container-highest"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(3, pct)}%` }} /></div></div>; })}</div></div>
-      <div className="rounded-2xl border border-border bg-surface-container-low"><div className="flex items-center justify-between border-b border-border p-5"><div><h2 className="text-h3 text-on-surface">Trust & safety</h2><p className="text-body-sm text-on-surface-variant">Latest automated signals</p></div><Link to="/admin/security" className="text-body-sm font-semibold text-primary">Review all</Link></div><div className="divide-y divide-border">{(data?.recentSecurity || []).map((event) => <div key={event._id} className="p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-body-sm font-semibold text-on-surface">{event.title}</p><p className="mt-1 text-caption-label text-on-surface-variant">{event.user?.name || 'Platform'} · {event.description}</p></div><StatusBadge value={event.severity} /></div></div>)}{!data?.recentSecurity?.length && <p className="p-6 text-center text-body-sm text-on-surface-variant">No active signals.</p>}</div></div>
-    </section>
-    <section className="mt-6 rounded-2xl border border-border bg-surface-container-low"><div className="border-b border-border p-5"><h2 className="text-h3 text-on-surface">Administrator activity</h2><p className="text-body-sm text-on-surface-variant">Immutable trail of privileged actions</p></div><div className="divide-y divide-border">{(data?.recentAudit || []).map((log) => <div key={log._id} className="flex items-center gap-4 px-5 py-3"><span className="material-symbols-outlined text-[19px] text-primary">history</span><div className="min-w-0 flex-1"><p className="truncate text-body-sm text-on-surface">{log.description}</p><p className="text-caption-label text-on-surface-variant">{log.admin?.name} · {new Date(log.createdAt).toLocaleString()}</p></div><StatusBadge value="active" /></div>)}</div></section>
-  </main></AdminLayout>;
+  const navigate = useNavigate();
+
+  const [selectedRange, setSelectedRange] = useState('today');
+  const [overview, setOverview] = useState(null);
+  const [kpiData, setKpiData] = useState(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorState, setErrorState] = useState(null);
+
+  const fetchOverview = async () => {
+    try {
+      setErrorState(null);
+      const data = await getAdminOverview();
+      setOverview(data);
+      setKpiData(mapOverviewToKpiData(data));
+    } catch (err) {
+      setErrorState(err.response?.data?.message || 'Unable to reach the Zoheaca API cluster.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchOverview();
+  }, []);
+
+  // Review Modal state
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [selectedReviewItem, setSelectedReviewItem] = useState(null);
+
+  // Toast feedback state
+  const [toastMessage, setToastMessage] = useState(null);
+
+  const showToast = (msg) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3500);
+  };
+
+  // Handle date-range filter switch. KPI totals are current-snapshot only
+  // (the backend doesn't track historical deltas yet) — the range still
+  // drives the appointment chart below, which remains illustrative.
+  const handleRangeChange = (rangeId) => {
+    setSelectedRange(rangeId);
+    showToast(`Updated telemetry window to ${rangeId === 'today' ? 'Today' : rangeId === '7days' ? 'Last 7 days' : 'Last 30 days'}`);
+  };
+
+  // Refresh handler
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await fetchOverview();
+      showToast('Live telemetry refreshed across all platform nodes.');
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  // Open Review Modal for an item
+  const handleReviewItem = (item) => {
+    setSelectedReviewItem(item);
+    setReviewModalOpen(true);
+  };
+
+  // Quick action from Header — the queue widget now owns its own real
+  // data, so there's no "first pending item" to grab from here; just
+  // jump to the full queue page.
+  const handleReviewApprovalsHeader = () => {
+    navigate('/admin/verifications');
+  };
+
+  // Forces AdminVerificationQueue to remount (and refetch) after a real
+  // approval, via its key prop below.
+  const [verificationQueueKey, setVerificationQueueKey] = useState(0);
+
+  // Approval actions — real, matching AdminVerifications.jsx's handling:
+  // 'Approve' calls the real verify endpoint for the item's type;
+  // Reject/Request-Info have no backend state (verified is a plain
+  // boolean, no rejected/pending-info workflow), so they're honest no-ops.
+  const handleApproveVerification = async (id, note) => {
+    try {
+      if (selectedReviewItem?.type === 'Doctor') await verifyDoctor(id);
+      else await reviewHospitalVerification(id, true);
+      showToast(`Verification for ${selectedReviewItem?.applicantName || id} successfully APPROVED.`);
+      setVerificationQueueKey((k) => k + 1);
+      fetchOverview();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to approve verification.');
+    }
+  };
+
+  const handleRejectVerification = (id, note) => {
+    showToast('Rejection is not supported — PostgreSQL only tracks a verified/unverified boolean, with no rejected state. No change was made.');
+  };
+
+  const handleRequestInfoVerification = (id, note) => {
+    showToast('Requesting additional info is not supported — there is no "in review" workflow state in the backend yet.');
+  };
+
+  return (
+    <AdminLayout activeTitle="Executive Dashboard">
+      
+      {/* Toast Alert */}
+      {toastMessage && (
+        <div className="fixed top-20 right-8 z-50 flex items-center gap-2.5 rounded-2xl bg-slate-900 px-4 py-3 text-white text-xs font-semibold shadow-2xl animate-in slide-in-from-top-4 duration-200 border border-slate-800">
+          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {/* Review Verification Modal */}
+      <AdminReviewModal
+        isOpen={reviewModalOpen}
+        onClose={() => setReviewModalOpen(false)}
+        item={selectedReviewItem}
+        onApprove={handleApproveVerification}
+        onReject={handleRejectVerification}
+        onRequestInfo={handleRequestInfoVerification}
+      />
+
+      <div className="space-y-4 pb-8">
+        
+        {/* 1. PLATFORM SNAPSHOT: Header & KPI Metrics */}
+        <section aria-label="Platform Executive Overview" className="space-y-3">
+          <AdminHeader
+            greetingName="Admin"
+            selectedRange={selectedRange}
+            onRangeChange={handleRangeChange}
+            onReviewApprovals={handleReviewApprovalsHeader}
+            pendingCount={overview?.unverifiedDoctors ?? 0}
+            onRefresh={handleRefresh}
+            isRefreshing={isRefreshing}
+          />
+
+          {/* Loading / Error States */}
+          {isLoading ? (
+            <AdminLoadingState message="Syncing Zoheaca central metrics..." />
+          ) : errorState ? (
+            <AdminErrorState message={errorState} onRetry={fetchOverview} />
+          ) : (
+            <AdminKpiCards
+              kpiData={kpiData}
+              onCardClick={(route) => navigate(route)}
+            />
+          )}
+        </section>
+
+        {!isLoading && !errorState && (
+          <>
+            {/* 2. TODAY'S OPERATIONS: Appointment Chart, Attention Required, and Verification Queue */}
+            <section aria-label="Today's Operational Workflows" className="space-y-3">
+              <div className="flex items-center gap-2 px-1">
+                <Calendar className="h-4 w-4 text-amber-600" />
+                <h2 className="text-xs font-black uppercase tracking-wider text-slate-500">
+                  Today's Operations &amp; Action Items
+                </h2>
+              </div>
+
+              {/* Row: Appointment Overview Chart (1.2fr) & Attention Required (0.8fr) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                <div className="lg:col-span-7">
+                  <AdminAppointmentChart selectedRange={selectedRange} />
+                </div>
+                <div className="lg:col-span-5">
+                  <AdminAttentionRequired />
+                </div>
+              </div>
+
+              {/* Verification & Credentialing Queue */}
+              <div>
+                <AdminVerificationQueue key={verificationQueueKey} onReviewItem={handleReviewItem} />
+              </div>
+            </section>
+
+            {/* 3. PLATFORM HEALTH: Gateway & Infrastructure Health */}
+            <section aria-label="Platform Health and Gateway Telemetry" className="space-y-3">
+              <div className="flex items-center gap-2 px-1">
+                <Radio className="h-4 w-4 text-amber-600" />
+                <h2 className="text-xs font-black uppercase tracking-wider text-slate-500">
+                  Platform Infrastructure &amp; Gateways
+                </h2>
+              </div>
+
+              <AdminPlatformHealth />
+            </section>
+
+            {/* 4. PERFORMANCE & ACTIVITY: Top Providers & Recent Audit Logs */}
+            <section aria-label="Provider Performance and Activity Feed" className="space-y-3">
+              <div className="flex items-center gap-2 px-1">
+                <Activity className="h-4 w-4 text-amber-600" />
+                <h2 className="text-xs font-black uppercase tracking-wider text-slate-500">
+                  Performance &amp; Audit Trail
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                <div className="lg:col-span-6">
+                  <AdminTopProviders />
+                </div>
+                <div className="lg:col-span-6">
+                  <AdminActivityFeed />
+                </div>
+              </div>
+            </section>
+          </>
+        )}
+
+      </div>
+    </AdminLayout>
+  );
 }

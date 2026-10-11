@@ -10,15 +10,45 @@ const MONTH_LABELS = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
-const ROW_HEIGHT = 72;
+const ROW_HEIGHT = 84;
 const DEFAULT_DURATION_MIN = 45;
 
 const STATUS_STYLE = {
-  pending: { block: 'bg-warning/15 border-warning', badge: 'bg-warning/15 text-warning', dot: 'bg-warning' },
-  confirmed: { block: 'bg-secondary/15 border-secondary', badge: 'bg-secondary/15 text-secondary', dot: 'bg-secondary' },
-  completed: { block: 'bg-primary/15 border-primary', badge: 'bg-primary/15 text-primary', dot: 'bg-primary' },
-  rejected: { block: 'bg-destructive/10 border-destructive', badge: 'bg-destructive/10 text-destructive', dot: 'bg-destructive' },
-  cancelled: { block: 'bg-destructive/10 border-destructive', badge: 'bg-destructive/10 text-destructive', dot: 'bg-destructive' },
+  pending: {
+    bar: 'bg-amber-500',
+    border: 'border-l-amber-500 border-amber-200/80 bg-amber-50/30',
+    badge: 'bg-amber-50 text-amber-700 border border-amber-200',
+    block: 'bg-amber-50/40 border-amber-300 text-amber-900',
+    dot: 'bg-amber-500',
+  },
+  confirmed: {
+    bar: 'bg-emerald-600',
+    border: 'border-l-emerald-600 border-emerald-200/80 bg-emerald-50/30',
+    badge: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+    block: 'bg-emerald-50/40 border-emerald-300 text-emerald-900',
+    dot: 'bg-emerald-600',
+  },
+  completed: {
+    bar: 'bg-teal-600',
+    border: 'border-l-teal-600 border-teal-200/80 bg-teal-50/30',
+    badge: 'bg-teal-50 text-teal-700 border border-teal-200',
+    block: 'bg-teal-50/40 border-teal-300 text-teal-900',
+    dot: 'bg-teal-600',
+  },
+  rejected: {
+    bar: 'bg-rose-500',
+    border: 'border-l-rose-500 border-rose-200/80 bg-rose-50/30',
+    badge: 'bg-rose-50 text-rose-700 border border-rose-200',
+    block: 'bg-rose-50/40 border-rose-300 text-rose-900',
+    dot: 'bg-rose-500',
+  },
+  cancelled: {
+    bar: 'bg-slate-400',
+    border: 'border-l-slate-400 border-slate-200 bg-slate-50/40',
+    badge: 'bg-slate-100 text-slate-600 border border-slate-200',
+    block: 'bg-slate-100 border-slate-300 text-slate-700',
+    dot: 'bg-slate-400',
+  },
 };
 
 function pad(n) {
@@ -68,11 +98,13 @@ function formatMonthDay(date) {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
+
 export default function DoctorAppointments() {
   const { user } = useSelector((state) => state.auth);
 
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [view, setView] = useState('day');
   const [cursor, setCursor] = useState(() => new Date());
   const [monthCursor, setMonthCursor] = useState(() => startOfMonth(new Date()));
@@ -80,9 +112,16 @@ export default function DoctorAppointments() {
 
   const load = async () => {
     setLoading(true);
-    const data = await myAppointments();
-    setAppointments(data);
-    setLoading(false);
+    setLoadError(null);
+    try {
+      const data = await myAppointments();
+      setAppointments(data || []);
+    } catch (err) {
+      setLoadError(err.response?.data?.message || 'Unable to reach the Zoheaca API cluster.');
+      setAppointments([]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -199,7 +238,7 @@ export default function DoctorAppointments() {
               <span className="min-w-[180px] text-body-sm font-semibold text-on-surface">{headerLabel}</span>
               <button
                 onClick={goToday}
-                className="rounded-full bg-primary/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-primary transition-colors hover:bg-primary/25"
+                className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-emerald-700 transition-colors hover:bg-emerald-100 border border-emerald-200"
               >
                 Today
               </button>
@@ -207,13 +246,13 @@ export default function DoctorAppointments() {
           </div>
 
           <div className="flex items-center gap-4">
-            <div className="flex rounded-xl border border-border bg-surface-container p-1">
+            <div className="flex rounded-xl border border-slate-200 bg-slate-50 p-1">
               {['day', 'week', 'month'].map((v) => (
                 <button
                   key={v}
                   onClick={() => setView(v)}
-                  className={`rounded-lg px-5 py-2 text-body-sm font-medium capitalize transition-all ${
-                    view === v ? 'bg-surface-container-high text-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface'
+                  className={`rounded-lg px-5 py-2 text-body-sm font-bold capitalize transition-all ${
+                    view === v ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-emerald-600 hover:bg-emerald-50/50'
                   }`}
                 >
                   {v}
@@ -225,15 +264,19 @@ export default function DoctorAppointments() {
 
         {loading ? (
           <p className="p-8 text-body-sm text-on-surface-variant">Loading calendar…</p>
+        ) : loadError ? (
+          <div className="m-8 rounded-xl border border-rose-200 bg-rose-50 p-8 text-center">
+            <p className="text-body-sm font-medium text-rose-700">{loadError}</p>
+          </div>
         ) : (
           <div className="flex flex-1 gap-6 p-8">
             {/* Main calendar column */}
             <div className="flex flex-1 flex-col gap-6">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-                <MiniStat label="Today" value={stats.today} icon="today" />
-                <MiniStat label="Follow Up" value={stats.pending} icon="assignment_late" tone="warning" />
-                <MiniStat label="Confirmed" value={stats.confirmed} icon="event_available" tone="secondary" />
-                <MiniStat label="Total" value={stats.total} icon="calendar_month" />
+                <MiniStat label="Today's Appointments" value={stats.today} icon="today" tone="emerald" trend="+2 today" />
+                <MiniStat label="Pending Follow-up" value={stats.pending} icon="assignment_late" tone="amber" trend="Action required" />
+                <MiniStat label="Confirmed Visits" value={stats.confirmed} icon="event_available" tone="teal" trend="Ready" />
+                <MiniStat label="Total Bookings" value={stats.total} icon="calendar_month" tone="indigo" trend="Active roster" />
               </div>
 
               {view === 'month' ? (
@@ -259,7 +302,7 @@ export default function DoctorAppointments() {
                             !inMonth ? 'opacity-40' : ''
                           }`}
                         >
-                          <span className={`flex h-6 w-6 items-center justify-center rounded-full text-body-sm ${isToday ? 'bg-primary text-on-primary' : 'text-on-surface'}`}>
+                          <span className={`flex h-6 w-6 items-center justify-center rounded-full text-body-sm ${isToday ? 'bg-emerald-600 text-white font-bold' : 'text-on-surface'}`}>
                             {d.getDate()}
                           </span>
                           <div className="flex w-full flex-col gap-1">
@@ -293,11 +336,11 @@ export default function DoctorAppointments() {
                           key={i}
                           onClick={() => jumpToDate(d)}
                           className={`cursor-pointer border-r border-border p-4 text-center transition-colors last:border-r-0 hover:bg-surface-container-high ${
-                            isToday ? 'border-b-2 border-b-primary bg-primary/5' : ''
+                            isToday ? 'border-b-2 border-b-emerald-600 bg-emerald-50/50' : ''
                           }`}
                         >
-                          <p className={`text-h3 ${isToday ? 'text-primary' : 'text-on-surface'}`}>{d.getDate()}</p>
-                          <p className={`mt-1 text-caption-label uppercase ${isToday ? 'text-primary' : 'text-on-surface-variant'}`}>
+                          <p className={`text-h3 ${isToday ? 'text-emerald-600 font-bold' : 'text-on-surface'}`}>{d.getDate()}</p>
+                          <p className={`mt-1 text-caption-label uppercase ${isToday ? 'text-emerald-600 font-bold' : 'text-on-surface-variant'}`}>
                             {DAY_LABELS[i].slice(0, 3)}
                           </p>
                         </div>
@@ -367,8 +410,8 @@ export default function DoctorAppointments() {
                         ))}
                         {cursorKey === todayKey && currentTimeTop !== null && (
                           <div className="pointer-events-none absolute left-0 right-0 z-20 flex items-center" style={{ top: currentTimeTop }}>
-                            <div className="relative w-full border-t-2 border-dashed border-primary">
-                              <div className="absolute -left-1 -top-1 h-2 w-2 rounded-full bg-primary ring-4 ring-primary/20" />
+                            <div className="relative w-full border-t-2 border-dashed border-emerald-600">
+                              <div className="absolute -left-1.5 -top-1.5 h-3 w-3 rounded-full bg-emerald-600 ring-4 ring-emerald-600/20" />
                             </div>
                           </div>
                         )}
@@ -382,7 +425,7 @@ export default function DoctorAppointments() {
                           const startMin = h * 60 + m - HOURS[0] * 60;
                           if (startMin < 0 || startMin > (HOURS.length - 1) * 60) return null;
                           const top = (startMin / 60) * ROW_HEIGHT;
-                          const height = Math.max((DEFAULT_DURATION_MIN / 60) * ROW_HEIGHT, 56);
+                          const height = Math.max((DEFAULT_DURATION_MIN / 60) * ROW_HEIGHT, 68);
                           const style = STATUS_STYLE[appt.status] || STATUS_STYLE.pending;
                           return (
                             <div
@@ -391,17 +434,40 @@ export default function DoctorAppointments() {
                               style={{ top, height }}
                               onClick={() => setSelected(appt)}
                             >
-                              <div className={`flex h-full flex-col justify-center overflow-hidden rounded-xl border-l-4 p-3 shadow-sm transition-all hover:scale-[1.01] hover:shadow-md ${style.block}`}>
-                                <div className="flex items-center justify-between">
-                                  <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${style.badge}`}>
-                                    {appt.status}
-                                  </span>
-                                  <span className="material-symbols-outlined text-[16px] text-on-surface-variant">more_vert</span>
+                              <div className={`group relative flex h-full items-center justify-between overflow-hidden rounded-xl border p-3.5 shadow-xs transition-all hover:scale-[1.005] hover:shadow-md ${style.border}`}>
+                                <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${style.bar}`} />
+
+                                <div className="flex items-center gap-3 pl-2 min-w-0">
+                                  <div className="relative flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 ring-2 ring-slate-100">
+                                    {appt.patient?.avatar ? (
+                                      <img src={appt.patient.avatar} alt={appt.patient.name} className="h-full w-full object-cover" />
+                                    ) : (
+                                      <span className="text-xs font-bold text-slate-700">{initials(appt.patient.name)}</span>
+                                    )}
+                                  </div>
+
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-2.5">
+                                      <h4 className="truncate text-xs font-bold text-slate-900 leading-tight group-hover:text-emerald-600 transition-colors">
+                                        {appt.patient.name}
+                                      </h4>
+                                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${style.badge}`}>
+                                        {appt.status}
+                                      </span>
+                                    </div>
+                                    <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-500 font-medium">
+                                      <span className="font-mono text-slate-700 font-semibold">{appt.timeSlot}</span>
+                                      <span>•</span>
+                                      <span className="truncate">{appt.notes || 'Routine consultation & checkup'}</span>
+                                    </div>
+                                  </div>
                                 </div>
-                                <p className="mt-1 truncate font-semibold text-on-surface">{appt.patient.name}</p>
-                                <p className="truncate text-caption-label text-on-surface-variant">
-                                  {appt.timeSlot} · Clinic Visit
-                                </p>
+
+                                <div className="flex items-center gap-2 pl-2">
+                                  <button className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors">
+                                    <span className="material-symbols-outlined text-[18px]">more_vert</span>
+                                  </button>
+                                </div>
                               </div>
                             </div>
                           );
@@ -415,34 +481,41 @@ export default function DoctorAppointments() {
 
             {/* Right sidebar */}
             <div className="flex w-[320px] flex-shrink-0 flex-col gap-6">
-              <div className="rounded-2xl border border-border bg-surface-container p-6 shadow-sm">
-                <div className="mb-6 flex items-center justify-between">
-                  <h3 className="text-h3 text-on-surface">
+              {/* Mini Month Calendar */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                <div className="mb-4 flex items-center justify-between">
+                  <h3 className="text-sm font-extrabold tracking-tight text-slate-900">
                     {MONTH_LABELS[monthCursor.getMonth()]} {monthCursor.getFullYear()}
                   </h3>
-                  <div className="flex gap-2">
+                  <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => setMonthCursor((m) => addMonths(m, -1))}
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-container-high text-primary transition-colors hover:bg-primary/10"
+                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-900 hover:border-slate-300 transition-all shadow-2xs"
+                      title="Previous Month"
                     >
-                      <span className="material-symbols-outlined text-[18px]">chevron_left</span>
+                      <span className="material-symbols-outlined text-[16px]">chevron_left</span>
                     </button>
                     <button
                       onClick={() => setMonthCursor((m) => addMonths(m, 1))}
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-container-high text-primary transition-colors hover:bg-primary/10"
+                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-900 hover:border-slate-300 transition-all shadow-2xs"
+                      title="Next Month"
                     >
-                      <span className="material-symbols-outlined text-[18px]">chevron_right</span>
+                      <span className="material-symbols-outlined text-[16px]">chevron_right</span>
                     </button>
                   </div>
                 </div>
-                <div className="mb-2 grid grid-cols-7 gap-1 text-center">
+
+                {/* Weekday headers */}
+                <div className="mb-2 grid grid-cols-7 text-center">
                   {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-                    <span key={d} className="text-caption-label text-on-surface-variant/60">
+                    <span key={d} className="py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
                       {d}
                     </span>
                   ))}
                 </div>
-                <div className="grid grid-cols-7 gap-x-1 gap-y-2 text-center text-body-sm">
+
+                {/* Date Grid */}
+                <div className="grid grid-cols-7 gap-y-1.5 text-center">
                   {monthMatrix.map((d, i) => {
                     const inMonth = d.getMonth() === monthCursor.getMonth();
                     const key = dateKey(d);
@@ -453,19 +526,24 @@ export default function DoctorAppointments() {
                       <button
                         key={i}
                         onClick={() => jumpToDate(d)}
-                        className={`relative rounded-md py-1 transition-colors ${
+                        disabled={!inMonth}
+                        className={`relative mx-auto flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold transition-all ${
                           !inMonth
-                            ? 'text-on-surface-variant/30'
+                            ? 'text-slate-300 pointer-events-none'
                             : isSelected
-                            ? 'bg-primary text-on-primary shadow-sm'
+                            ? 'bg-emerald-600 text-white font-extrabold shadow-xs scale-105'
                             : isToday
-                            ? 'border border-primary text-primary'
-                            : 'text-on-surface hover:bg-surface-container-high'
+                            ? 'border-2 border-emerald-600 text-emerald-600 font-extrabold bg-emerald-50/60'
+                            : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                         }`}
                       >
-                        {d.getDate()}
-                        {hasAppt && !isSelected && (
-                          <span className="absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-primary" />
+                        <span>{d.getDate()}</span>
+                        {hasAppt && (
+                          <span
+                            className={`absolute bottom-1 h-1 w-1 rounded-full ${
+                              isSelected ? 'bg-white' : 'bg-emerald-600'
+                            }`}
+                          />
                         )}
                       </button>
                     );
@@ -488,8 +566,12 @@ export default function DoctorAppointments() {
                           onClick={() => setSelected(appt)}
                           className="-mx-2 flex items-center gap-4 rounded-xl p-2 text-left transition-colors hover:bg-surface-container-high"
                         >
-                          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-primary/15 text-caption-label font-semibold text-primary">
-                            {initials(appt.patient.name)}
+                          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-50 text-caption-label font-semibold text-emerald-600 ring-2 ring-slate-100">
+                            {appt.patient?.avatar ? (
+                              <img src={appt.patient.avatar} alt={appt.patient.name} className="h-full w-full object-cover" />
+                            ) : (
+                              initials(appt.patient.name)
+                            )}
                           </div>
                           <div className="min-w-0 flex-1">
                             <p className="truncate font-semibold text-on-surface">{appt.patient.name}</p>
@@ -523,20 +605,32 @@ export default function DoctorAppointments() {
   );
 }
 
-function MiniStat({ label, value, icon, tone = 'primary' }) {
-  const toneClasses = {
-    primary: 'bg-primary/10 text-primary',
-    warning: 'bg-warning/15 text-warning',
-    secondary: 'bg-secondary/15 text-secondary',
+function MiniStat({ label, value, icon, tone = 'emerald', trend }) {
+  const toneMap = {
+    emerald: { bg: 'bg-emerald-50', text: 'text-emerald-600', border: 'border-emerald-100' },
+    amber: { bg: 'bg-amber-50', text: 'text-amber-600', border: 'border-amber-100' },
+    teal: { bg: 'bg-teal-50', text: 'text-teal-600', border: 'border-teal-100' },
+    indigo: { bg: 'bg-indigo-50', text: 'text-indigo-600', border: 'border-indigo-100' },
   };
+  const t = toneMap[tone] || toneMap.emerald;
+
   return (
-    <div className="flex items-center gap-4 rounded-2xl border border-border bg-surface-container p-4 shadow-sm">
-      <div className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${toneClasses[tone]}`}>
-        <span className="material-symbols-outlined text-[20px]">{icon}</span>
+    <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-xs hover:border-slate-300 transition-all">
+      <div className="flex items-center justify-between">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          {label}
+        </span>
+        <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${t.bg} ${t.text} border ${t.border}`}>
+          <span className="material-symbols-outlined text-[18px]">{icon}</span>
+        </div>
       </div>
-      <div>
-        <p className="text-stat-number text-on-surface">{value}</p>
-        <p className="text-caption-label uppercase text-on-surface-variant">{label}</p>
+      <div className="mt-3 flex items-end justify-between">
+        <span className="text-2xl font-extrabold text-slate-900 leading-none">{value}</span>
+        {trend && (
+          <span className="rounded bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600 border border-slate-200">
+            {trend}
+          </span>
+        )}
       </div>
     </div>
   );

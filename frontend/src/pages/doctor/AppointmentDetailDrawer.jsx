@@ -3,31 +3,31 @@ import {
   saveConsultation,
   addAttachment,
   deleteAttachment,
+  viewAttachmentFile,
   saveInvoice,
   updateInvoiceStatus,
 } from '../../api/appointments';
-import { assetUrl } from '../../api/client';
 
 const STATUS_BADGE = {
-  pending: 'bg-warning/15 text-warning',
-  confirmed: 'bg-secondary/15 text-secondary',
-  completed: 'bg-primary/15 text-primary',
-  rejected: 'bg-destructive/10 text-destructive',
-  cancelled: 'bg-destructive/10 text-destructive',
+  pending: 'bg-amber-50 text-amber-700 border border-amber-200',
+  confirmed: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+  completed: 'bg-teal-50 text-teal-700 border border-teal-200',
+  rejected: 'bg-rose-50 text-rose-700 border border-rose-200',
+  cancelled: 'bg-slate-100 text-slate-600 border border-slate-200',
 };
 
 const INVOICE_STATUSES = ['pending', 'paid', 'overdue', 'cancelled'];
 const INVOICE_DOT = {
-  pending: 'bg-warning',
-  paid: 'bg-primary',
-  overdue: 'bg-destructive',
-  cancelled: 'bg-on-surface-variant',
+  pending: 'bg-amber-500',
+  paid: 'bg-emerald-500',
+  overdue: 'bg-rose-500',
+  cancelled: 'bg-slate-400',
 };
 const INVOICE_BADGE = {
-  pending: 'bg-warning/15 text-warning',
-  paid: 'bg-primary/15 text-primary',
-  overdue: 'bg-destructive/10 text-destructive',
-  cancelled: 'bg-on-surface-variant/15 text-on-surface-variant',
+  pending: 'bg-amber-50 text-amber-700 border border-amber-200',
+  paid: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+  overdue: 'bg-rose-50 text-rose-700 border border-rose-200',
+  cancelled: 'bg-slate-100 text-slate-600 border border-slate-200',
 };
 
 const ATTACHMENT_TYPES = [
@@ -51,7 +51,7 @@ const TABS = [
 ];
 
 const inputClass =
-  'w-full rounded-md border border-border bg-surface px-3 py-2 text-body-sm text-on-surface outline-none focus:ring-2 focus:ring-primary/50';
+  'w-full rounded-md border border-border bg-surface px-3 py-2 text-body-sm text-on-surface outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500';
 
 function initials(name) {
   return (name || '?')
@@ -151,7 +151,7 @@ export default function AppointmentDetailDrawer({ appointment, patient, doctorUs
               onClick={() => setTab(t.key)}
               className={`flex flex-shrink-0 items-center gap-1.5 rounded-t-lg px-4 py-2.5 text-body-sm font-medium transition-colors ${
                 tab === t.key
-                  ? 'border-b-2 border-primary text-primary'
+                  ? 'border-b-2 border-emerald-600 text-emerald-600 font-semibold'
                   : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
@@ -195,7 +195,7 @@ function InfoTile({ icon, label, value }) {
   return (
     <div className="rounded-xl border border-border bg-surface-container p-4">
       <div className="mb-2 flex items-center gap-2">
-        <span className="material-symbols-outlined text-[20px] text-primary">{icon}</span>
+        <span className="material-symbols-outlined text-[20px] text-emerald-600">{icon}</span>
         <span className="text-caption-label font-bold uppercase text-on-surface-variant">{label}</span>
       </div>
       <p className="truncate text-body-sm font-bold text-on-surface">{value}</p>
@@ -207,7 +207,7 @@ function OverviewTab({ appt, person, doctorUser, actingId, onStatus }) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center gap-4 rounded-2xl bg-surface-container p-6">
-        <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-xl bg-primary/15 text-lg font-semibold text-primary">
+        <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-lg font-semibold text-emerald-600">
           {initials(person.name)}
         </div>
         <div className="min-w-0 flex-1">
@@ -223,7 +223,7 @@ function OverviewTab({ appt, person, doctorUser, actingId, onStatus }) {
             Primary Care Team
           </h4>
           <div className="flex items-center gap-4 rounded-xl border border-border/50 bg-surface-container p-4">
-            <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary/20 text-caption-label font-semibold text-primary">
+            <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-emerald-100 text-caption-label font-semibold text-emerald-700">
               {initials(doctorUser.name)}
             </div>
             <div>
@@ -254,7 +254,7 @@ function OverviewTab({ appt, person, doctorUser, actingId, onStatus }) {
             <button
               onClick={() => onStatus('confirmed')}
               disabled={actingId === appt._id}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-4 font-bold text-on-primary shadow-lg shadow-primary/10 transition-colors hover:bg-primary/90 disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-4 font-bold text-white shadow-lg shadow-emerald-600/10 transition-colors hover:bg-emerald-700 disabled:opacity-60"
             >
               <span className="material-symbols-outlined">check_circle</span>
               {actingId === appt._id ? 'Confirming…' : 'Confirm Appointment'}
@@ -272,7 +272,7 @@ function OverviewTab({ appt, person, doctorUser, actingId, onStatus }) {
           <button
             onClick={() => onStatus('completed')}
             disabled={actingId === appt._id}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-4 font-bold text-on-primary shadow-lg shadow-primary/10 transition-colors hover:bg-primary/90 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-4 font-bold text-white shadow-lg shadow-emerald-600/10 transition-colors hover:bg-emerald-700 disabled:opacity-60"
           >
             <span className="material-symbols-outlined">edit_note</span>
             {actingId === appt._id ? 'Updating…' : 'Mark Completed'}
@@ -355,7 +355,7 @@ function ConsultationTab({ appt, onSaved }) {
           <button
             type="button"
             onClick={addMedicine}
-            className="flex items-center gap-1 text-caption-label font-medium text-primary hover:underline"
+            className="flex items-center gap-1 text-caption-label font-medium text-emerald-600 hover:underline"
           >
             <span className="material-symbols-outlined text-[16px]">add</span> Add medicine
           </button>
@@ -406,11 +406,11 @@ function ConsultationTab({ appt, onSaved }) {
       <button
         onClick={handleSave}
         disabled={saving}
-        className="rounded-xl bg-primary py-3 font-bold text-on-primary transition-colors hover:bg-primary/90 disabled:opacity-60"
+        className="rounded-xl bg-emerald-600 py-3 font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
       >
         {saving ? 'Saving…' : 'Save Consultation Notes'}
       </button>
-      {saved && <p className="text-center text-body-sm text-primary">Saved.</p>}
+      {saved && <p className="text-center text-body-sm text-emerald-600 font-medium">Saved.</p>}
     </div>
   );
 }
@@ -420,6 +420,7 @@ function DocumentsTab({ appt, onSaved }) {
   const [uploadType, setUploadType] = useState('prescription');
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [viewingId, setViewingId] = useState(null);
   const [error, setError] = useState('');
 
   const handleFile = async (e) => {
@@ -444,6 +445,17 @@ function DocumentsTab({ appt, onSaved }) {
     setDeletingId(null);
   };
 
+  const handleView = async (attachmentId) => {
+    setViewingId(attachmentId);
+    try {
+      const objectUrl = await viewAttachmentFile(appt._id, attachmentId);
+      window.open(objectUrl, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not open document');
+    }
+    setViewingId(null);
+  };
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-border p-4">
@@ -458,7 +470,7 @@ function DocumentsTab({ appt, onSaved }) {
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={uploading}
-          className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-caption-label font-bold text-on-primary transition-colors hover:bg-primary/90 disabled:opacity-60"
+          className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-caption-label font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
         >
           <span className="material-symbols-outlined text-[18px]">upload_file</span>
           {uploading ? 'Uploading…' : 'Upload document'}
@@ -478,7 +490,7 @@ function DocumentsTab({ appt, onSaved }) {
         <div className="flex flex-col gap-3">
           {appt.attachments.map((a) => (
             <div key={a._id} className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3">
-              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
                 <span className="material-symbols-outlined text-[20px]">{ATTACHMENT_ICON[a.type] || 'description'}</span>
               </div>
               <div className="min-w-0 flex-1">
@@ -487,14 +499,14 @@ function DocumentsTab({ appt, onSaved }) {
                   {a.type} • {formatDateTime(a.uploadedAt)}
                 </p>
               </div>
-              <a
-                href={assetUrl(a.url)}
-                target="_blank"
-                rel="noreferrer"
-                className="flex-shrink-0 rounded-md border border-border p-2 text-on-surface-variant transition-colors hover:bg-surface-container-high"
+              <button
+                type="button"
+                onClick={() => handleView(a._id)}
+                disabled={viewingId === a._id}
+                className="flex-shrink-0 rounded-md border border-border p-2 text-on-surface-variant transition-colors hover:bg-surface-container-high disabled:opacity-60"
               >
                 <span className="material-symbols-outlined text-[18px]">visibility</span>
-              </a>
+              </button>
               <button
                 onClick={() => handleDelete(a._id)}
                 disabled={deletingId === a._id}
@@ -524,6 +536,7 @@ function InvoiceTab({ appt, onSaved }) {
   const [notes, setNotes] = useState(invoice?.notes || '');
   const [saving, setSaving] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     setItems(invoice?.items?.length ? invoice.items.map((i) => ({ ...i })) : [emptyItem()]);
@@ -542,28 +555,41 @@ function InvoiceTab({ appt, onSaved }) {
 
   const handleSave = async () => {
     setSaving(true);
+    setError('');
     const cleanItems = items.filter((i) => i.description.trim() || Number(i.amount) > 0);
-    const updated = await saveInvoice(appt._id, {
-      items: cleanItems,
-      dueDate: dueDate || undefined,
-      notes,
-      status: invoice?.status,
-    });
-    onSaved(updated);
-    setSaving(false);
-    setEditing(false);
+    try {
+      const updated = await saveInvoice(appt._id, {
+        items: cleanItems,
+        dueDate: dueDate || undefined,
+        notes,
+        status: invoice?.status,
+      });
+      onSaved(updated);
+      setEditing(false);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not save this invoice.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleStatusChange = async (status) => {
     setStatusUpdating(true);
-    const updated = await updateInvoiceStatus(appt._id, status);
-    onSaved(updated);
-    setStatusUpdating(false);
+    setError('');
+    try {
+      const updated = await updateInvoiceStatus(appt._id, status);
+      onSaved(updated);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not update the invoice status.');
+    } finally {
+      setStatusUpdating(false);
+    }
   };
 
   if (!editing && invoice) {
     return (
       <div className="flex flex-col gap-5">
+        {error && <p className="text-body-sm text-destructive">{error}</p>}
         <div className="rounded-2xl border border-border bg-surface-container p-6">
           <div className="flex items-start justify-between">
             <div>
@@ -598,7 +624,7 @@ function InvoiceTab({ appt, onSaved }) {
             {invoice.paidAt && (
               <div className="col-span-2">
                 <p className="text-caption-label text-on-surface-variant">Paid on</p>
-                <p className="font-medium text-primary">{formatDateTime(invoice.paidAt)}</p>
+                <p className="font-medium text-emerald-600">{formatDateTime(invoice.paidAt)}</p>
               </div>
             )}
           </div>
@@ -650,7 +676,7 @@ function InvoiceTab({ appt, onSaved }) {
           <button
             type="button"
             onClick={addItem}
-            className="flex items-center gap-1 text-caption-label font-medium text-primary hover:underline"
+            className="flex items-center gap-1 text-caption-label font-medium text-emerald-600 hover:underline"
           >
             <span className="material-symbols-outlined text-[16px]">add</span> Add item
           </button>
@@ -701,11 +727,12 @@ function InvoiceTab({ appt, onSaved }) {
         />
       </Field>
 
+      {error && <p className="text-body-sm text-destructive">{error}</p>}
       <div className="flex gap-3">
         <button
           onClick={handleSave}
           disabled={saving}
-          className="flex-1 rounded-xl bg-primary py-3 font-bold text-on-primary transition-colors hover:bg-primary/90 disabled:opacity-60"
+          className="flex-1 rounded-xl bg-emerald-600 py-3 font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
         >
           {saving ? 'Saving…' : invoice ? 'Save Changes' : 'Create Invoice'}
         </button>

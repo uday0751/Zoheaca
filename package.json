@@ -1,0 +1,16 @@
+{
+  "name": "zoheaca-saas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zoheaca Healthcare SaaS Platform",
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:doctor": "npm --prefix frontend run dev:doctor",
+    "dev:hospital": "npm --prefix frontend run dev:hospital",
+    "dev:admin": "npm --prefix frontend run dev:admin",
+    "dev:backend": "npm --prefix backend run dev",
+    "build": "npm --prefix frontend run build",
+    "install:all": "npm --prefix frontend install && npm --prefix backend install"
+  }
+}

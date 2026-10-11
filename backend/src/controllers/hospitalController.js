@@ -152,9 +152,14 @@ export const createStaff = asyncHandler(async (req, res) => {
   if (!STAFF_ROLES.includes(staffRole)) {
     return res.status(400).json({ message: `staffRole must be one of: ${STAFF_ROLES.join(', ')}` });
   }
-  const cleanPermissions = Array.isArray(permissions)
+  const requestedPermissions = Array.isArray(permissions)
     ? permissions.filter((p) => STAFF_PERMISSIONS.includes(p))
     : [];
+  // A staff member can never grant a permission they don't hold themselves —
+  // only the hospital owner can bootstrap the full permission set.
+  const cleanPermissions = actor.isOwner
+    ? requestedPermissions
+    : requestedPermissions.filter((p) => actor.permissions.includes(p));
 
   const existing = await User.findOne({ email: email.toLowerCase() });
   if (existing) {
