@@ -41,8 +41,11 @@ async function issueSession(res, user, req) {
   const accessToken = signAccessToken(user);
   const { raw, expiresAt } = await issueRefreshToken(user.id, { userAgent: req.headers['user-agent'], ip: req.ip });
   setRefreshCookie(res, raw, expiresAt);
-  return accessToken;
+  return { accessToken, refreshToken: raw };
 }
+
+const isMobileClient = (req) => req.get('x-client') === 'mobile';
+
 
 // Public self-registration is allowed for patient, doctor, or hospital.
 // Admin and staff roles cannot self-register (must be provisioned by authorized admins/hospitals).
@@ -151,9 +154,13 @@ export const register = asyncHandler(async (req, res) => {
     });
   }
 
-  const accessToken = await issueSession(res, user, req);
+  const { accessToken, refreshToken } = await issueSession(res, user, req);
   console.info('AUTH_REGISTER_SUCCESS userId:', user.id, 'role:', user.role);
-  res.status(201).json({ accessToken, user: safeUser(user) });
+  res.status(201).json({
+    accessToken,
+    ...(isMobileClient(req) ? { refreshToken } : {}),
+    user: safeUser(user),
+  });
 
   // Response already sent — a notification failure here must never
   // surface as a second response or an unhandled rejection.
@@ -230,9 +237,13 @@ export const login = asyncHandler(async (req, res) => {
     data: { lastLoginAt: new Date(), loginCount: { increment: 1 } },
   });
 
-  const accessToken = await issueSession(res, user, req);
+  const { accessToken, refreshToken } = await issueSession(res, user, req);
   console.info('AUTH_LOGIN_SUCCESS userId:', user.id, 'role:', user.role);
-  res.json({ accessToken, user: safeUser(user) });
+  res.json({
+    accessToken,
+    ...(isMobileClient(req) ? { refreshToken } : {}),
+    user: safeUser(user),
+  });
 });
 
 // Rotates the refresh token on every use. Reuse of a token already
@@ -240,7 +251,8 @@ export const login = asyncHandler(async (req, res) => {
 // session for that user — a legitimate client only ever presents the
 // most recently issued token.
 export const refresh = asyncHandler(async (req, res) => {
-  const raw = req.cookies?.[REFRESH_COOKIE_NAME];
+  const isMobile = isMobileClient(req);
+  const raw = req.cookies?.[REFRESH_COOKIE_NAME] || (isMobile ? req.body?.refreshToken : null);
   if (!raw) {
     // This fires in production when the zoheaca_pg_rt cookie is not sent.
     // Common causes: sameSite misconfiguration, browser blocking third-party
@@ -287,13 +299,18 @@ export const refresh = asyncHandler(async (req, res) => {
   }
 
   await revokeRefreshToken(record.id);
-  const accessToken = await issueSession(res, user, req);
+  const { accessToken, refreshToken } = await issueSession(res, user, req);
   console.info('AUTH_REFRESH_SUCCESS userId:', user.id, 'role:', user.role);
-  res.json({ accessToken, user: safeUser(user) });
+  res.json({
+    accessToken,
+    ...(isMobile ? { refreshToken } : {}),
+    user: safeUser(user),
+  });
 });
 
 export const logout = asyncHandler(async (req, res) => {
-  const raw = req.cookies?.[REFRESH_COOKIE_NAME];
+  const isMobile = isMobileClient(req);
+  const raw = req.cookies?.[REFRESH_COOKIE_NAME] || (isMobile ? req.body?.refreshToken : null);
   if (raw) {
     const record = await findRefreshToken(raw);
     if (record && record.userId === req.user.id && !record.revokedAt) {
@@ -374,8 +391,12 @@ export const otpVerify = asyncHandler(async (req, res) => {
     if (!user) return res.status(404).json({ message: 'No account found for this destination' });
     if (user.accountStatus === 'blocked') return res.status(403).json({ message: 'This account has been blocked by an administrator' });
     await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date(), loginCount: { increment: 1 } } });
-    const accessToken = await issueSession(res, user, req);
-    return res.json({ accessToken, user: safeUser(user) });
+    const { accessToken, refreshToken } = await issueSession(res, user, req);
+    return res.json({
+      accessToken,
+      ...(isMobileClient(req) ? { refreshToken } : {}),
+      user: safeUser(user),
+    });
   }
 
   if (purpose === 'verify_email' || purpose === 'verify_phone') {

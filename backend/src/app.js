@@ -52,7 +52,7 @@ app.use(cors({
   // Explicitly allow the preflight OPTIONS method so browsers can
   // successfully complete the CORS handshake before the actual request.
   methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Client'],
 }));
 // The verify callback stashes the untouched byte buffer on req.rawBody
 // alongside the normal parsed req.body — needed by the WhatsApp webhook
